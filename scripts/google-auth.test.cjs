@@ -94,10 +94,24 @@ function loadGoogleSignIn(options = {}) {
     data: { idToken: 'google-id-token' },
   };
   const mod = load('lib/google-signin', {
-    'react-native': { Platform: platform },
+    'react-native': {
+      Platform: platform,
+      TurboModuleRegistry: {
+        get: (name) =>
+          options.nativeModulePresent === false
+            ? null
+            : name === 'RNGoogleSignin'
+              ? {}
+              : null,
+      },
+    },
     'expo-constants': {
       __esModule: true,
-      default: { expoConfig: { extra } },
+      AppOwnership: { Expo: 'expo' },
+      default: {
+        appOwnership: options.expoGo ? 'expo' : 'standalone',
+        expoConfig: { extra },
+      },
     },
     '@react-native-google-signin/google-signin': {
       GoogleSignin: {
@@ -398,12 +412,52 @@ test('logout still clears local tokens when the backend call fails and Google si
   }
 });
 
-test('missing native Google module shows a rebuild message instead of crashing at import time', async () => {
+test('missing native Google module in Expo Go shows a dev-build message without requiring the package', async () => {
+  let packageRequires = 0;
   const dependencies = {
-    'react-native': { Platform: { OS: 'android' } },
+    'react-native': {
+      Platform: { OS: 'android' },
+      TurboModuleRegistry: { get: () => null },
+    },
     'expo-constants': {
       __esModule: true,
+      AppOwnership: { Expo: 'expo' },
       default: {
+        appOwnership: 'expo',
+        expoConfig: {
+          extra: { googleWebClientId: 'test-web-client-id' },
+        },
+      },
+    },
+  };
+  Object.defineProperty(dependencies, '@react-native-google-signin/google-signin', {
+    get() {
+      packageRequires += 1;
+      throw new Error(
+        "TurboModuleRegistry.getEnforcing(...): 'RNGoogleSignin' could not be found.",
+      );
+    },
+  });
+  const google = load('lib/google-signin', dependencies);
+  await assert.rejects(
+    () => google.getGoogleIdToken(),
+    /not available in Expo Go.*development build/i,
+  );
+  await google.signOutGoogle();
+  assert.equal(packageRequires, 0);
+});
+
+test('missing native Google module in a stale build shows a rebuild message', async () => {
+  const dependencies = {
+    'react-native': {
+      Platform: { OS: 'android' },
+      TurboModuleRegistry: { get: () => ({}) },
+    },
+    'expo-constants': {
+      __esModule: true,
+      AppOwnership: { Expo: 'expo' },
+      default: {
+        appOwnership: 'standalone',
         expoConfig: {
           extra: { googleWebClientId: 'test-web-client-id' },
         },

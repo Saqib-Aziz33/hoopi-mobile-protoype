@@ -1,5 +1,5 @@
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import Constants, { AppOwnership } from 'expo-constants';
+import { Platform, TurboModuleRegistry } from 'react-native';
 
 type GoogleSigninModule = typeof import('@react-native-google-signin/google-signin');
 
@@ -17,17 +17,36 @@ export class GoogleSignInError extends Error {
 
 let googleSigninModule: GoogleSigninModule | null = null;
 
+function isExpoGo(): boolean {
+  return Constants.appOwnership === AppOwnership.Expo;
+}
+
+function hasNativeGoogleSigninModule(): boolean {
+  try {
+    return TurboModuleRegistry.get('RNGoogleSignin') != null;
+  } catch {
+    return false;
+  }
+}
+
+function unavailableMessage(): string {
+  return isExpoGo()
+    ? 'Google Sign-In is not available in Expo Go. Use a development build to sign in with Google.'
+    : 'Google Sign-In is unavailable in this build. Rebuild the app as a development build to enable native Google Sign-In.';
+}
+
 function loadGoogleSigninModule(): GoogleSigninModule {
   if (googleSigninModule) return googleSigninModule;
+  if (!hasNativeGoogleSigninModule()) {
+    throw new GoogleSignInError(unavailableMessage());
+  }
   try {
     // Lazy-load so the app can still start in builds that lack the native module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     googleSigninModule = require('@react-native-google-signin/google-signin') as GoogleSigninModule;
     return googleSigninModule;
   } catch {
-    throw new GoogleSignInError(
-      'Google Sign-In is unavailable in this build. Rebuild the app as a development build to enable native Google Sign-In.',
-    );
+    throw new GoogleSignInError(unavailableMessage());
   }
 }
 
@@ -120,6 +139,7 @@ export async function getGoogleIdToken(): Promise<string> {
 }
 
 export async function signOutGoogle(): Promise<void> {
+  if (!hasNativeGoogleSigninModule()) return;
   try {
     const { GoogleSignin } = loadGoogleSigninModule();
     await GoogleSignin.signOut();
