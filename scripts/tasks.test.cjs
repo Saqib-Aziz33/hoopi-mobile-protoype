@@ -283,6 +283,7 @@ function apiFixture(responder) {
   const requests = [];
   const storage = new Map([
     ["hoopi_access_token", "local-test-token"],
+    ["hoopi_refresh_token", "local-test-refresh"],
     ["hoopi_workspace_id", "7"],
   ]);
   const original = global.fetch;
@@ -341,8 +342,15 @@ test("task API pins workspace headers independently of the currently selected wo
 });
 test("refreshing an expired access token retains the initiating workspace on retry", async () => {
   const fixture = apiFixture((request) =>
-    request.url.endsWith("/auth/refresh")
-      ? new Response(JSON.stringify({ access_token: "renewed-test-token" }))
+    request.url.endsWith("/auth/mobile/refresh")
+      ? new Response(
+          JSON.stringify({
+            access_token: "renewed-test-token",
+            refresh_token: "renewed-test-refresh",
+            token_type: "bearer",
+            expires_in: 900,
+          }),
+        )
       : request.headers.get("Authorization") === "Bearer local-test-token"
         ? new Response("{}", { status: 401 })
         : new Response("[]"),
