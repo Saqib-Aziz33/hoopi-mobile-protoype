@@ -397,3 +397,30 @@ test('logout still clears local tokens when the backend call fails and Google si
     fetchMock.restore();
   }
 });
+
+test('missing native Google module shows a rebuild message instead of crashing at import time', async () => {
+  const dependencies = {
+    'react-native': { Platform: { OS: 'android' } },
+    'expo-constants': {
+      __esModule: true,
+      default: {
+        expoConfig: {
+          extra: { googleWebClientId: 'test-web-client-id' },
+        },
+      },
+    },
+  };
+  Object.defineProperty(dependencies, '@react-native-google-signin/google-signin', {
+    get() {
+      throw new Error(
+        "TurboModuleRegistry.getEnforcing(...): 'RNGoogleSignin' could not be found.",
+      );
+    },
+  });
+  const google = load('lib/google-signin', dependencies);
+  await assert.rejects(
+    () => google.getGoogleIdToken(),
+    /Rebuild the app as a development build/i,
+  );
+  await google.signOutGoogle();
+});

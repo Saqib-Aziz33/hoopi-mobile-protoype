@@ -1,12 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import {
-  GoogleSignin,
-  isCancelledResponse,
-  isErrorWithCode,
-  isSuccessResponse,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
+
+type GoogleSigninModule = typeof import('@react-native-google-signin/google-signin');
 
 type GoogleConfigExtra = {
   googleWebClientId?: string | null;
@@ -17,6 +12,22 @@ export class GoogleSignInError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'GoogleSignInError';
+  }
+}
+
+let googleSigninModule: GoogleSigninModule | null = null;
+
+function loadGoogleSigninModule(): GoogleSigninModule {
+  if (googleSigninModule) return googleSigninModule;
+  try {
+    // Lazy-load so the app can still start in builds that lack the native module.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    googleSigninModule = require('@react-native-google-signin/google-signin') as GoogleSigninModule;
+    return googleSigninModule;
+  } catch {
+    throw new GoogleSignInError(
+      'Google Sign-In is unavailable in this build. Rebuild the app as a development build to enable native Google Sign-In.',
+    );
   }
 }
 
@@ -47,6 +58,7 @@ export function configureGoogleSignIn(): void {
       'Google Sign-In is not configured. Set GOOGLE_WEB_CLIENT_ID before building the app.',
     );
   }
+  const { GoogleSignin } = loadGoogleSigninModule();
   GoogleSignin.configure({
     webClientId,
     ...(iosClientId ? { iosClientId } : {}),
@@ -61,17 +73,18 @@ export async function getGoogleIdToken(): Promise<string> {
     );
   }
   configureGoogleSignIn();
+  const google = loadGoogleSigninModule();
   try {
     if (Platform.OS === 'android') {
-      await GoogleSignin.hasPlayServices({
+      await google.GoogleSignin.hasPlayServices({
         showPlayServicesUpdateDialog: true,
       });
     }
-    const response = await GoogleSignin.signIn();
-    if (isCancelledResponse(response)) {
+    const response = await google.GoogleSignin.signIn();
+    if (google.isCancelledResponse(response)) {
       throw new GoogleSignInError('Google sign-in was cancelled.');
     }
-    if (!isSuccessResponse(response)) {
+    if (!google.isSuccessResponse(response)) {
       throw new GoogleSignInError(
         'Google sign-in could not be completed. Please try again.',
       );
@@ -85,16 +98,16 @@ export async function getGoogleIdToken(): Promise<string> {
     return idToken;
   } catch (error) {
     if (error instanceof GoogleSignInError) throw error;
-    if (isErrorWithCode(error)) {
-      if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+    if (google.isErrorWithCode(error)) {
+      if (error.code === google.statusCodes.SIGN_IN_CANCELLED) {
         throw new GoogleSignInError('Google sign-in was cancelled.');
       }
-      if (error.code === statusCodes.IN_PROGRESS) {
+      if (error.code === google.statusCodes.IN_PROGRESS) {
         throw new GoogleSignInError(
           'Google sign-in is already in progress. Please try again.',
         );
       }
-      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      if (error.code === google.statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         throw new GoogleSignInError(
           'Google Play Services is unavailable or outdated on this device.',
         );
@@ -108,6 +121,7 @@ export async function getGoogleIdToken(): Promise<string> {
 
 export async function signOutGoogle(): Promise<void> {
   try {
+    const { GoogleSignin } = loadGoogleSigninModule();
     await GoogleSignin.signOut();
   } catch {
     // Local sign-out remains best-effort even if the native module is unavailable.
