@@ -4,8 +4,19 @@ import * as SecureStore from 'expo-secure-store';
 
 export const API_BASE_URL = 'https://api.hoopi.ai';
 const API = `${API_BASE_URL}/api/v1`;
-const TOKEN_KEY = 'hoopi_access_token';
+const ACCESS_TOKEN_KEY = 'hoopi_access_token';
+const REFRESH_TOKEN_KEY = 'hoopi_refresh_token';
+const TOKEN_EXPIRY_KEY = 'hoopi_access_token_expiry';
 const WORKSPACE_KEY = 'hoopi_workspace_id';
+const EXPIRY_SKEW_MS = 30_000;
+const AUTH_PATHS_WITHOUT_REFRESH = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/google/mobile',
+  '/auth/mobile/refresh',
+  '/auth/mobile/logout',
+  '/auth/refresh',
+]);
 
 export type User = { id: number; email: string; full_name: string | null; is_active: boolean; is_superuser: boolean; default_llm_model?: string | null };
 export type Workspace = { id: number; name: string; description?: string | null; is_personal?: boolean; role?: string };
@@ -14,10 +25,50 @@ export type FileItem = { name: string; blob_path: string; size: number; type: 'u
 export type KnowledgeUpload = { id: number; file_name: string; file_size: number; status: 'uploaded' | 'indexing' | 'completed' | 'failed'; error_message?: string | null; created_at: string };
 export type OutputItem = { id: number; prompt: string; result_summary?: string | null; status: string; error?: string | null; created_at: string; completed_at?: string | null };
 
+type TokenResponse = {
+  access_token: string;
+  refresh_token: string;
+  token_type?: string;
+  expires_in?: number;
+};
+
+function expiryFromNow(expiresIn: number | null | undefined): number | null {
+  if (typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0) {
+    return Date.now() + expiresIn * 1000;
+  }
+  return null;
+}
+
 export const tokenStore = {
-  get: () => SecureStore.getItemAsync(TOKEN_KEY),
-  set: (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token),
-  clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+  get: () => SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
+  getAccessToken: () => SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
+  getRefreshToken: () => SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
+  async getExpiresAt() {
+    const raw = await SecureStore.getItemAsync(TOKEN_EXPIRY_KEY);
+    if (!raw) return null;
+    const expiresAt = Number(raw);
+    return Number.isFinite(expiresAt) ? expiresAt : null;
+  },
+  set: (token: string) => SecureStore.setItemAsync(ACCESS_TOKEN_KEY, token),
+  async save(tokens: { access_token: string; refresh_token?: string | null; expires_in?: number | null }) {
+    const expiresAt = expiryFromNow(tokens.expires_in);
+    await Promise.all([
+      SecureStore.setItemAsync(ACCESS_TOKEN_KEY, tokens.access_token),
+      tokens.refresh_token
+        ? SecureStore.setItemAsync(REFRESH_TOKEN_KEY, tokens.refresh_token)
+        : SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+      expiresAt !== null
+        ? SecureStore.setItemAsync(TOKEN_EXPIRY_KEY, String(expiresAt))
+        : SecureStore.deleteItemAsync(TOKEN_EXPIRY_KEY),
+    ]);
+  },
+  async clear() {
+    await Promise.all([
+      SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
+      SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+      SecureStore.deleteItemAsync(TOKEN_EXPIRY_KEY),
+    ]);
+  },
 };
 
 export async function setWorkspace(id: number | null) {
@@ -35,18 +86,59 @@ let sessionExpiredHandler: (() => void) | null = null;
 export function setSessionExpiredHandler(handler: (() => void) | null) {
   sessionExpiredHandler = handler;
 }
-async function refreshAccessToken() {
-  if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'include' })
-      .then(async response => {
-        if (!response.ok) return false;
-        const body = await response.json() as { access_token?: string };
-        if (!body.access_token) return false;
-        await tokenStore.set(body.access_token);
-        return true;
-      }).catch(() => false).finally(() => { refreshInFlight = null; });
-  }
+
+async function expireSession() {
+  await tokenStore.clear().catch(() => undefined);
+  await setWorkspace(null).catch(() => undefined);
+  sessionExpiredHandler?.();
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const refreshToken = await tokenStore.getRefreshToken();
+      if (!refreshToken) return false;
+      const response = await fetch(`${API}/auth/mobile/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!response.ok) {
+        await tokenStore.clear().catch(() => undefined);
+        return false;
+      }
+      const body = await response.json().catch(() => null) as Partial<TokenResponse> | null;
+      if (!body?.access_token || !body?.refresh_token) {
+        await tokenStore.clear().catch(() => undefined);
+        return false;
+      }
+      await tokenStore.save({
+        access_token: body.access_token,
+        refresh_token: body.refresh_token,
+        expires_in: typeof body.expires_in === 'number' ? body.expires_in : null,
+      });
+      return true;
+    } catch {
+      await tokenStore.clear().catch(() => undefined);
+      return false;
+    }
+  })().finally(() => { refreshInFlight = null; });
   return refreshInFlight;
+}
+
+async function getAccessTokenForRequest(): Promise<string | null> {
+  const [accessToken, refreshToken, expiresAt] = await Promise.all([
+    tokenStore.getAccessToken(),
+    tokenStore.getRefreshToken(),
+    tokenStore.getExpiresAt(),
+  ]);
+  if (accessToken && refreshToken && expiresAt !== null && expiresAt <= Date.now() + EXPIRY_SKEW_MS) {
+    if (await refreshAccessToken()) return tokenStore.getAccessToken();
+    await expireSession();
+    return null;
+  }
+  return accessToken;
 }
 
 export class ApiError extends Error {
@@ -56,21 +148,46 @@ export class ApiError extends Error {
   }
 }
 
+async function publicAuthRequest<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    const detail = errorBody?.detail;
+    throw new ApiError(typeof detail === 'string' ? detail : detail?.message ?? errorBody?.message ?? `Request failed (${response.status})`, response.status);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
 export async function api<T>(path: string, init: RequestInit = {}, workspaceOverride?: number): Promise<T> {
-  const perform = async () => {
-    const token = await tokenStore.get();
+  const pathname = path.split('?')[0];
+  const canRefresh = !AUTH_PATHS_WITHOUT_REFRESH.has(pathname);
+  const perform = async (token: string | null) => {
     const workspaceId = workspaceOverride ?? await getWorkspaceId();
     const headers = new Headers(init.headers);
     if (!(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (workspaceId) headers.set('X-Workspace-Id', String(workspaceId));
     try { headers.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { /* optional */ }
-    return fetch(`${API}${path}`, { ...init, headers, credentials: 'include' });
+    return fetch(`${API}${path}`, { ...init, headers });
   };
-  let response = await perform();
-  if (response.status === 401 && path !== '/auth/login' && path !== '/auth/refresh') {
-    if (await refreshAccessToken()) response = await perform();
-    else { await tokenStore.clear(); await setWorkspace(null); sessionExpiredHandler?.(); }
+  let token = await getAccessTokenForRequest();
+  let response = await perform(token);
+  if (response.status === 401 && canRefresh) {
+    const currentToken = await tokenStore.getAccessToken();
+    let retryToken: string | null = null;
+    if (currentToken && currentToken !== token) {
+      retryToken = currentToken;
+    } else if (await refreshAccessToken()) {
+      retryToken = await tokenStore.getAccessToken();
+    } else {
+      await expireSession();
+    }
+    if (retryToken) response = await perform(retryToken);
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -83,14 +200,43 @@ export async function api<T>(path: string, init: RequestInit = {}, workspaceOver
 
 export const authApi = {
   async login(email: string, password: string) {
-    const result = await api<{ access_token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-    await tokenStore.set(result.access_token);
+    const result = await api<{ access_token: string; refresh_token?: string; expires_in?: number }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    await tokenStore.save({
+      access_token: result.access_token,
+      refresh_token: result.refresh_token ?? null,
+      expires_in: result.expires_in ?? null,
+    });
     return api<User>('/auth/profile');
+  },
+  async signInWithGoogle(idToken: string) {
+    const result = await publicAuthRequest<Partial<TokenResponse>>('/auth/google/mobile', { id_token: idToken });
+    if (!result?.access_token || !result?.refresh_token) {
+      throw new Error('Google sign-in could not be completed. Please try again.');
+    }
+    await tokenStore.save({
+      access_token: result.access_token,
+      refresh_token: result.refresh_token,
+      expires_in: typeof result.expires_in === 'number' ? result.expires_in : null,
+    });
+    try {
+      return await api<User>('/auth/profile');
+    } catch (error) {
+      await tokenStore.clear().catch(() => undefined);
+      throw error;
+    }
   },
   profile: () => api<User>('/auth/profile'),
   register: (email: string, password: string, full_name: string) => api<User>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password, full_name }) }),
   async logout() {
-    try { await api('/auth/logout', { method: 'POST', body: '{}' }); } finally { await tokenStore.clear(); await setWorkspace(null); }
+    try {
+      const refreshToken = await tokenStore.getRefreshToken();
+      if (refreshToken) await publicAuthRequest<void>('/auth/mobile/logout', { refresh_token: refreshToken });
+    } catch {
+      // Logout is best-effort; local credentials are always cleared.
+    } finally {
+      await tokenStore.clear().catch(() => undefined);
+      await setWorkspace(null).catch(() => undefined);
+    }
   },
 };
 
@@ -125,24 +271,27 @@ export const knowledgeApi = {
 };
 
 export async function streamChat(payload: ChatRequest, onEvent: (event: Record<string, unknown>) => void, signal?: AbortSignal, workspaceOverride?: number) {
-  const token = await tokenStore.get();
   const workspaceId = workspaceOverride ?? await getWorkspaceId();
-  const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  if (workspaceId) headers.set('X-Workspace-Id', String(workspaceId));
-  try { headers.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { /* optional */ }
-  const request = () => fetch(`${API}/agent/chat/stream`, { method: 'POST', headers, body: JSON.stringify(payload), signal, credentials: 'include' });
-  let response = await request();
+  const request = (token: string | null) => {
+    const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (workspaceId) headers.set('X-Workspace-Id', String(workspaceId));
+    try { headers.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { /* optional */ }
+    return fetch(`${API}/agent/chat/stream`, { method: 'POST', headers, body: JSON.stringify(payload), signal });
+  };
+  let token = await getAccessTokenForRequest();
+  let response = await request(token);
   if (response.status === 401) {
-    if (await refreshAccessToken()) {
-      const renewed = await tokenStore.get();
-      if (renewed) headers.set('Authorization', `Bearer ${renewed}`);
-      response = await request();
+    const currentToken = await tokenStore.getAccessToken();
+    let retryToken: string | null = null;
+    if (currentToken && currentToken !== token) {
+      retryToken = currentToken;
+    } else if (await refreshAccessToken()) {
+      retryToken = await tokenStore.getAccessToken();
     } else {
-      await tokenStore.clear();
-      await setWorkspace(null);
-      sessionExpiredHandler?.();
+      await expireSession();
     }
+    if (retryToken) response = await request(retryToken);
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);

@@ -68,7 +68,13 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -82,7 +88,9 @@
       },
       "eas": {
         "projectId": "6c5a2955-6edc-4760-89aa-4884679fa9ef"
-      }
+      },
+      "googleWebClientId": "REPLACE_WITH_GOOGLE_WEB_CLIENT_ID",
+      "googleIosClientId": "REPLACE_WITH_GOOGLE_IOS_CLIENT_ID"
     }
   }
 }

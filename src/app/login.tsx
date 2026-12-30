@@ -9,13 +9,28 @@ import { Button, C, Field } from "@/components/ui";
 import { useAuth } from "@/context/auth";
 
 export default function LoginScreen() {
-  const { user, signIn } = useAuth();
+  const { user, signIn, signInWithGoogle } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   if (user) return <Redirect href={"/(tabs)/chat" as Href} />;
+  const continueWithGoogle = async () => {
+    if (busy || googleBusy) return;
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      Alert.alert(
+        "Could not sign in",
+        e instanceof Error ? e.message : "Please try again.",
+      );
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
   const submit = async () => {
-    if (busy) return;
+    if (busy || googleBusy) return;
     if (!email.trim() || !password) {
       Alert.alert(
         "Missing details",
@@ -40,9 +55,17 @@ export default function LoginScreen() {
       title={"Welcome\nback."}
       subtitle="Your thoughts, your conversations, your work. Right where you left them."
     >
+      <Button
+        title="Continue with Google"
+        icon="logo-google"
+        secondary
+        onPress={continueWithGoogle}
+        busy={googleBusy}
+        disabled={busy}
+      />
       <Field
         label="Email address"
-        editable={!busy}
+        editable={!busy && !googleBusy}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -52,7 +75,7 @@ export default function LoginScreen() {
       />
       <PasswordField
         label="Password"
-        editable={!busy}
+        editable={!busy && !googleBusy}
         autoComplete="password"
         placeholder="Enter your password"
         value={password}
@@ -64,6 +87,7 @@ export default function LoginScreen() {
         icon="arrow-forward"
         onPress={submit}
         busy={busy}
+        disabled={googleBusy}
         style={{ marginTop: 8 }}
       />
       <Box className="mt-3 flex-row flex-wrap items-center justify-center">

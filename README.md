@@ -18,7 +18,8 @@ The app currently uses `https://api.hoopi.ai` as its backend. The UI uses a warm
 - TypeScript and Expo Router
 - gluestack-ui v3 components, NativeWind v4, and Tailwind CSS v3 for the UI
 - Reanimated for native motion
-- Expo SecureStore for access tokens and selected workspace state
+- Expo SecureStore for access tokens, refresh tokens, token expiry, and selected workspace state
+- Native Google Sign-In via `@react-native-google-signin/google-signin`
 - Expo Document Picker for file selection
 - `react-native-markdown-display` for assistant message formatting
 - Expo Speech for read-aloud playback and Expo Speech Recognition for native dictation
@@ -55,7 +56,7 @@ npx expo start --clear
 
 The Expo Go version needs to support this project's SDK. For behavior that requires a custom native development client, create an Expo development build.
 
-Voice input and live voice mode require a rebuilt native app and are unavailable in Expo Go. See the [speech guide](docs/speech.md) for dictation/read-aloud setup and the [live voice guide](docs/voice-mode.md) for call setup and verification; read aloud works in the matching Expo Go SDK.
+Voice input, live voice mode, and native Google Sign-In require a rebuilt native app and are unavailable in Expo Go. See the [speech guide](docs/speech.md) for dictation/read-aloud setup and the [live voice guide](docs/voice-mode.md) for call setup and verification; read aloud works in the matching Expo Go SDK. See the [Google Sign-In guide](docs/google-sign-in.md) for OAuth client IDs, iOS URL scheme, Android SHA-1, and the native build steps.
 
 ## Useful commands
 
@@ -69,11 +70,12 @@ npm run web           # Start the Expo web target
 ## Configuration
 
 - **Backend URL:** `src/lib/api.ts` exports `API_BASE_URL` (`https://api.hoopi.ai`). Change it there when targeting another API environment. There are no API secrets in the mobile app; do not add private credentials to client code.
+- **Google Sign-In:** Set `GOOGLE_WEB_CLIENT_ID` and `GOOGLE_IOS_CLIENT_ID` in `.env.local` or EAS environment variables (placeholders live in `app.json` and `.env.example`). See [docs/google-sign-in.md](docs/google-sign-in.md) for Google Cloud, iOS URL scheme, Android SHA-1, and optional Firebase file setup. Never put a Google client secret or tokens in the app bundle, URLs, logs, or analytics.
 - **Android application ID:** `app.json` uses `com.saqibvizzexpodevsteam.hoopimobile`. Keep this identifier stable after distributing builds so Android can recognize upgrades to the same app.
 - **EAS project:** The EAS project ID is stored in `app.json`; build profiles are in `eas.json`.
 - **Brand styles:** Tokens are in `src/constants/design.ts`, gluestack components in `src/components/ui/`, and branded wrappers in `src/components/ui.tsx`. See [the UI system guide](docs/ui-system.md).
 
-Authentication stores the access token and selected workspace with SecureStore. API requests include the token and workspace ID; the API client also handles token refresh and clears the session when it expires. Chat responses arrive as a server-sent event stream.
+Authentication stores the access token, refresh token, token expiry, and selected workspace with SecureStore. Google sign-in exchanges the native Google ID token at `/api/v1/auth/google/mobile`, then loads `/api/v1/auth/profile`. API requests include the Bearer access token and workspace ID; a single shared refresh call rotates one-time refresh tokens at `/api/v1/auth/mobile/refresh` and clears the session when refresh fails. Logout calls `/api/v1/auth/mobile/logout`, clears local tokens, and signs out of Google. Chat responses arrive as a server-sent event stream.
 
 ## Project layout
 
