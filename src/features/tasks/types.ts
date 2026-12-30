@@ -468,3 +468,100 @@ export interface SkillChoice extends TaskSkill {
   id: number;
   is_active: boolean;
 }
+
+export interface TaskBoardDestination {
+  id: number;
+  public_id: string;
+  name: string;
+  groups: TaskGroup[];
+  columns: TaskColumn[];
+}
+
+/** My inbox (issue #193): my inbox board, what is assigned to me elsewhere, and those boards. */
+export interface TaskInbox {
+  board: TaskBoardDetail;
+  assigned: TaskSummary[];
+  boards: TaskBoardDestination[];
+}
+
+export interface TaskInboxImportPayload {
+  source_kind: "integration" | "mcp";
+  source_slug: string;
+  since_days?: number;
+  since_at?: string;
+  instructions?: string;
+  skill_id?: number | null;
+  user_story_mode?: boolean;
+  task_status?: string;
+  /** "Retrieve content": only these items are read. Omitted: the whole window. */
+  items?: TaskInboxSelectedItem[];
+}
+
+/** One item a content run found (a meeting, a transcript, a note). */
+export interface TaskInboxContentItem {
+  id: string;
+  title: string;
+  date: string | null;
+  summary: string | null;
+  url: string | null;
+  kind: string | null;
+  participants?: string[];
+  duration_minutes?: number | null;
+  imported?: boolean;
+}
+
+export interface TaskInboxContentPayload {
+  source_kind: "integration" | "mcp";
+  source_slug: string;
+  since_days?: number;
+  since_at?: string;
+  any_date?: boolean;
+  instructions?: string;
+}
+
+/** A content run: lists what a source holds so the member can pick items. */
+export interface TaskInboxContentRun {
+  id: number;
+  status: string;
+  source_kind: string | null;
+  source_slug: string | null;
+  items: TaskInboxContentItem[];
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface TaskInboxSelectedItem {
+  id: string;
+  title?: string;
+  date?: string | null;
+}
+
+export interface TaskInboxImportRun {
+  id: number;
+  status: string;
+  source_kind: string | null;
+  source_slug: string | null;
+  result_summary: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface TaskPullTrace {
+  run_id: number;
+  status: string;
+  error: string | null;
+  duration_ms: number | null;
+  items: {
+    kind: "text" | "tool";
+    seq: number;
+    text: string | null;
+    name: string | null;
+    result: string | null;
+    source_label: string | null;
+    truncated: boolean;
+  }[];
+}
