@@ -358,6 +358,7 @@ export type Choice = {
   label: string;
   color?: string;
   description?: string;
+  disabled?: boolean;
 };
 export function PickField({
   label,
@@ -452,7 +453,8 @@ export function ChoiceSheet({
             <Pressable
               key={choice.value}
               accessibilityRole={multiple ? "checkbox" : "radio"}
-              accessibilityState={{ checked }}
+              accessibilityState={{ checked, disabled: choice.disabled }}
+              disabled={choice.disabled}
               onPress={() => {
                 if (!multiple) {
                   onDone([choice.value]);
@@ -466,7 +468,10 @@ export function ChoiceSheet({
               }}
               style={[
                 s.pick,
-                { backgroundColor: checked ? C.lavender : C.paper },
+                {
+                  backgroundColor: checked ? C.lavender : C.paper,
+                  opacity: choice.disabled ? 0.5 : 1,
+                },
               ]}
             >
               {choice.color ? (

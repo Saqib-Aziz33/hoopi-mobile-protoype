@@ -15,6 +15,7 @@ import DraggableFlatList from "react-native-draggable-flatlist";
 import { C, editorialFont } from "@/components/ui";
 import type { TaskBoardDetail, TaskSummary } from "./types";
 import { boardStats, dayKey, dateLabel, overdue } from "./model";
+import { taskStatusLabel } from "./status";
 import { Action, Chip, Empty, Section, s } from "./ui";
 
 export type BoardView =
@@ -136,7 +137,7 @@ export function TaskCard({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Change status for ${task.title}, currently ${column?.name ?? "Unknown"}`}
+          accessibilityLabel={`Change status for ${task.title}, currently ${column ? taskStatusLabel(column) : "Unknown"}`}
           onPress={(event) => {
             event.stopPropagation();
             onStatus();
@@ -159,7 +160,9 @@ export function TaskCard({
               backgroundColor: column?.color ?? C.primary,
             }}
           />
-          <Text style={{ fontSize: 11, color: C.moss }}>{column?.name}</Text>
+          <Text style={{ fontSize: 11, color: C.moss }}>
+            {column ? taskStatusLabel(column) : "Unknown"}
+          </Text>
           <Ionicons name="chevron-down" size={10} color={C.muted} />
         </Pressable>
         {priority ? (
@@ -393,7 +396,7 @@ function Kanban(props: ViewProps) {
                   }}
                 />
                 <Text style={{ flex: 1, color: C.ink, fontWeight: "600" }}>
-                  {column.name}
+                  {taskStatusLabel(column)}
                 </Text>
                 <Text style={s.hint}>{tasks.length}</Text>
               </View>

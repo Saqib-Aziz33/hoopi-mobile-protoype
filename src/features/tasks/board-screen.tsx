@@ -1,4 +1,5 @@
 import { DateField } from "./date-field";
+import { statusChoice, taskStatusLabel } from "./status";
 import { shareTasksCsv } from "./export";
 import { useMemo, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
@@ -543,7 +544,7 @@ export function TaskBoardScreen() {
               { value: "all", label: "All statuses" },
               ...data.columns.map((column) => ({
                 value: String(column.id),
-                label: column.name,
+                label: taskStatusLabel(column),
               })),
             ]}
             values={[String(status)]}
@@ -623,11 +624,7 @@ export function TaskBoardScreen() {
       {move ? (
         <ChoiceSheet
           title={`Move ${move.title}`}
-          choices={data.columns.map((column) => ({
-            value: String(column.id),
-            label: column.name,
-            color: column.color ?? undefined,
-          }))}
+          choices={data.columns.map((column) => statusChoice(column, [move]))}
           initial={[String(move.column_id)]}
           onClose={() => setMove(null)}
           onDone={(values) => {
@@ -646,10 +643,7 @@ export function TaskBoardScreen() {
           title={`Change ${bulk}`}
           choices={
             bulk === "status"
-              ? data.columns.map((column) => ({
-                  value: String(column.id),
-                  label: column.name,
-                }))
+              ? data.columns.map((column) => statusChoice(column, picked))
               : bulk === "priority"
                 ? data.priority_labels.map((priority) => ({
                     value: priority.key,

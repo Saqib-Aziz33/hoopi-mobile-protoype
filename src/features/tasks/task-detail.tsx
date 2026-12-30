@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { statusChoice, taskStatusLabel } from "./status";
 import {
   Alert,
   Linking,
@@ -126,6 +127,12 @@ export function TaskDetailScreen() {
       </Page>
     );
   const data = task.data;
+  const currentColumn = board.data?.columns.find(
+    (column) => column.id === data.column_id,
+  );
+  const statusLabel = currentColumn
+    ? taskStatusLabel(currentColumn)
+    : data.column_name;
   const blocked = !!data.is_archived || !!board.data?.is_archived;
   const canDelete =
     user?.is_superuser ||
@@ -161,7 +168,7 @@ export function TaskDetailScreen() {
   return (
     <Page
       title={data.title}
-      subtitle={`${data.board_name} · ${data.column_name}`}
+      subtitle={`${data.board_name} · ${statusLabel}`}
       actions={
         !blocked ? (
           <TaskIconButton
@@ -209,7 +216,7 @@ export function TaskDetailScreen() {
         ) : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip
-            label={data.column_name}
+            label={statusLabel}
             onPress={blocked ? undefined : () => setStatusOpen(true)}
           />
           <Chip
@@ -605,11 +612,9 @@ export function TaskDetailScreen() {
       {statusOpen && board.data ? (
         <ChoiceSheet
           title="Move task"
-          choices={board.data.columns.map((column) => ({
-            value: String(column.id),
-            label: column.name,
-            color: column.color ?? undefined,
-          }))}
+          choices={board.data.columns.map((column) =>
+            statusChoice(column, [data]),
+          )}
           initial={[String(data.column_id)]}
           onClose={() => setStatusOpen(false)}
           onDone={(values) => {
@@ -630,7 +635,11 @@ export function TaskDetailScreen() {
   );
 }
 
-function QuestionCard({ question }: { question: PendingQuestionRecord }) {
+export function QuestionCard({
+  question,
+}: {
+  question: PendingQuestionRecord;
+}) {
   const action = useTaskAction();
   const [choices, setChoices] = useState<Record<string, string[]>>({});
   const [other, setOther] = useState<Record<string, string>>({});

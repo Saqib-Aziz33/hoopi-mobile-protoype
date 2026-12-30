@@ -7,6 +7,7 @@ import {
 } from "react-native-draggable-flatlist";
 import { C } from "@/components/ui";
 import { numericId } from "./model";
+import { taskStatusLabel } from "./status";
 import { useTaskAction, useTaskQuery, useTaskWorkspace } from "./provider";
 import {
   Action,
@@ -106,9 +107,10 @@ function SettingsForm({ board }: { board: TaskBoardDetail }) {
         if (editor.kind === "column")
           return column
             ? client.boards.updateColumn(board.id, column.id, {
-                name: draft.name,
+                ...(column.is_skill_review
+                  ? {}
+                  : { name: draft.name, category: draft.category }),
                 color: draft.color,
-                category: draft.category,
               })
             : client.boards.createColumn(board.id, {
                 name: draft.name,
@@ -163,9 +165,8 @@ function SettingsForm({ board }: { board: TaskBoardDetail }) {
             : kind === "field"
               ? client.boards.reorderFields(board.id, values as number[])
               : client.boards.update(board.id, {
-                  priority_labels: values.map(
-                    (key) =>
-                      board.priority_labels.find((label) => label.key === key)!,
+                  priority_labels: values.map((key) =>
+                    board.priority_labels.find((label) => label.key === key)!,
                   ),
                 }),
       );
@@ -235,7 +236,7 @@ function SettingsForm({ board }: { board: TaskBoardDetail }) {
               title: "Statuses",
               rows: board.columns.map((row) => ({
                 id: row.id,
-                name: row.name,
+                name: taskStatusLabel(row),
                 color: row.color,
                 note: `${row.category} · ${row.task_count} tasks`,
               })),
@@ -443,6 +444,7 @@ function SettingsForm({ board }: { board: TaskBoardDetail }) {
         <StructureForm
           kind={editor.kind}
           editing={editor.id !== undefined}
+          reservedStatus={column?.is_skill_review === true}
           initial={
             column
               ? {

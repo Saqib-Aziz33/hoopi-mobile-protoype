@@ -28,6 +28,7 @@ import {
   type Choice,
 } from "./ui";
 import { DateField } from "./date-field";
+import { canSelectTaskStatus, statusChoice } from "./status";
 
 export function TaskEditScreen() {
   const params = useLocalSearchParams<{
@@ -134,7 +135,11 @@ function TaskEditor({
         ? "medium"
         : (board.priority_labels[0]?.key ?? "medium")),
   );
-  const [column, setColumn] = useState(task?.column_id ?? board.columns[0]?.id);
+  const [column, setColumn] = useState(
+    task?.column_id ??
+      board.columns.find((column) => canSelectTaskStatus(undefined, column))
+        ?.id,
+  );
   const [group, setGroup] = useState(
     task?.group_id ?? initialGroup ?? board.groups[0]?.id,
   );
@@ -197,6 +202,9 @@ function TaskEditor({
   async function save() {
     try {
       if (!title.trim()) throw new Error("Give this task a title.");
+      const target = board.columns.find((item) => item.id === column);
+      if (!target || !canSelectTaskStatus(task, target))
+        throw new Error("Choose an available task status.");
       const tags = [
         ...new Set(
           labels
@@ -331,11 +339,7 @@ function TaskEditor({
         />
         <PickField
           label="Status"
-          choices={board.columns.map((column) => ({
-            value: String(column.id),
-            label: column.name,
-            color: column.color ?? undefined,
-          }))}
+          choices={board.columns.map((column) => statusChoice(column, [task]))}
           values={column ? [String(column)] : []}
           onChange={(values) => setColumn(Number(values[0]))}
         />
