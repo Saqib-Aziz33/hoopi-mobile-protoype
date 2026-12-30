@@ -153,4 +153,4 @@ eas build --platform ios --profile preview
 
 See the [UI review notes](docs/ui-review.md) for recent motion and reliability changes, stream regression checks, and a device interaction checklist.
 
-The web reference and backend live in sibling `hoopi/` project folders in the repository workspace. The mobile app calls the deployed API at `https://api.hoopi.ai` and does not import the web frontend.
+The web reference and backend live in the sibling `kbrain/` repository (`kbrain/web/` and `kbrain/server/`). The mobile app calls the deployed API at `https://api.hoopi.ai` and does not import the web frontend.
