@@ -14,16 +14,13 @@ import { Calendar, type DateData } from "react-native-calendars";
 import DraggableFlatList from "react-native-draggable-flatlist";
 import { C, editorialFont } from "@/components/ui";
 import type { TaskBoardDetail, TaskSummary } from "./types";
-import { boardStats, dayKey, dateLabel, overdue } from "./model";
+import { dayKey, dateLabel, overdue } from "./model";
+import { dashboardData } from "./dashboard";
 import { taskStatusLabel } from "./status";
 import { Action, Chip, Empty, Section, s } from "./ui";
 
 export type BoardView =
-  | "list"
-  | "board"
-  | "calendar"
-  | "timeline"
-  | "dashboard";
+  "list" | "board" | "calendar" | "timeline" | "dashboard";
 export type ViewProps = {
   board: TaskBoardDetail;
   tasks: TaskSummary[];
@@ -632,8 +629,10 @@ function Timeline(props: ViewProps) {
   );
 }
 function Dashboard(props: ViewProps) {
-  const filtered = { ...props.board, tasks: props.tasks };
-  const stats = boardStats(filtered);
+  const { stats, tasks, assignees, deadlines } = dashboardData(
+    props.board,
+    props.tasks,
+  );
   return (
     <ScrollView
       contentContainerStyle={s.body}
@@ -645,6 +644,11 @@ function Dashboard(props: ViewProps) {
         />
       }
     >
+      <Text style={s.title}>Project overview</Text>
+      <Text style={s.hint}>
+        Progress, workload and upcoming deadlines for tasks matching your
+        filters.
+      </Text>
       <View style={[s.card, { backgroundColor: C.primary }]}>
         <Text
           style={{ fontFamily: editorialFont, color: C.white, fontSize: 40 }}
@@ -658,14 +662,99 @@ function Dashboard(props: ViewProps) {
           {stats.open} open · {stats.overdue} overdue
         </Text>
       </View>
+      {!tasks.length ? (
+        <Empty
+          title="No tasks match this view"
+          message="Change your filters or add your first task."
+        />
+      ) : null}
+      <Section title="Upcoming deadlines">
+        <Text style={s.hint}>
+          Overdue tasks and work due in the next seven days.
+        </Text>
+        {deadlines.length ? (
+          deadlines.map((task) => (
+            <Pressable
+              key={task.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${task.title}, due ${dateLabel(task.due_at)}`}
+              onPress={() => props.onOpen(task.id)}
+              style={s.card}
+            >
+              <Text style={{ color: C.ink, fontWeight: "600" }}>
+                {task.title}
+              </Text>
+              <Text style={{ color: overdue(task) ? C.red : C.moss }}>
+                {dateLabel(task.due_at)}
+              </Text>
+            </Pressable>
+          ))
+        ) : (
+          <Text style={s.hint}>No upcoming deadlines.</Text>
+        )}
+      </Section>
+      <Section title="Productivity by assignee">
+        <Text style={s.hint}>
+          Shared tasks count for each person. This week means the last seven
+          days.
+        </Text>
+        {assignees.map((row) => (
+          <View key={row.key} style={s.card}>
+            <Text style={{ color: C.ink, fontWeight: "600", fontSize: 16 }}>
+              {row.name}
+            </Text>
+            <Text style={s.hint}>
+              {row.assigned} assigned · {row.open} open · {row.completed}{" "}
+              completed
+            </Text>
+            <Text style={{ color: row.overdue ? C.red : C.moss }}>
+              {row.overdue} overdue · {row.dueSoon} due soon
+            </Text>
+            <Text style={s.hint}>
+              {row.doneThisWeek} done this week · Average time:{" "}
+              {row.avgDaysToDone == null
+                ? "—"
+                : row.avgDaysToDone < 1
+                  ? "<1 day"
+                  : `${Math.round(row.avgDaysToDone * 10) / 10} days`}
+            </Text>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel={`${row.name} completion`}
+              accessibilityValue={{ min: 0, max: 100, now: row.completionRate }}
+              style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}
+            >
+              <View
+                style={{
+                  height: 6,
+                  borderRadius: 3,
+                  width: `${row.completionRate}%`,
+                  backgroundColor: C.green,
+                }}
+              />
+            </View>
+            <Text style={s.hint}>{row.completionRate}% complete</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {row.openByPriority
+                .filter((priority) => priority.count)
+                .map((priority) => (
+                  <Chip
+                    key={priority.key}
+                    label={`${priority.count} ${priority.name}`}
+                    color={priority.color}
+                  />
+                ))}
+            </View>
+          </View>
+        ))}
+      </Section>
       {[
         [
           "By status",
           props.board.columns.map((column) => ({
-            name: column.name,
+            name: taskStatusLabel(column),
             color: column.color ?? C.primary,
-            count: props.tasks.filter((task) => task.column_id === column.id)
-              .length,
+            count: tasks.filter((task) => task.column_id === column.id).length,
           })),
         ],
         [
@@ -673,7 +762,7 @@ function Dashboard(props: ViewProps) {
           props.board.priority_labels.map((priority) => ({
             name: priority.name,
             color: priority.color,
-            count: props.tasks.filter((task) => task.priority === priority.key)
+            count: tasks.filter((task) => task.priority === priority.key)
               .length,
           })),
         ],
@@ -682,8 +771,10 @@ function Dashboard(props: ViewProps) {
           props.board.groups.map((group) => ({
             name: group.name,
             color: group.color ?? C.primary,
-            count: props.tasks.filter((task) => task.group_id === group.id)
-              .length,
+            count: tasks.filter(
+              (task) =>
+                (task.group_id ?? props.board.groups[0]?.id) === group.id,
+            ).length,
           })),
         ],
       ].map(([title, rows]) => (

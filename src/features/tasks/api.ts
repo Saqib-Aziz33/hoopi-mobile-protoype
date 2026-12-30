@@ -72,6 +72,12 @@ export function taskClient(workspaceId: number, signal?: AbortSignal) {
       workspaceId,
     );
   const taskBoardsApi = {
+    async applyAiCoverage(boardId: number): Promise<TaskBoardDetail> {
+      return apiRequest({
+        method: "POST",
+        url: `/task-boards/${boardId}/ai-coverage`,
+      });
+    },
     async list(includeArchived = false): Promise<TaskBoardSummary[]> {
       return apiRequest<TaskBoardSummary[]>({
         method: "GET",

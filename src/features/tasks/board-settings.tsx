@@ -229,6 +229,23 @@ function SettingsForm({ board }: { board: TaskBoardDetail }) {
         <Text style={s.hint}>
           Hold a row to reorder it. Priority order runs from lowest to highest.
         </Text>
+        <Action
+          title="Check AI coverage for all"
+          secondary
+          busy={action.busy}
+          disabled={board.is_archived}
+          onPress={() => {
+            void action
+              .run((client) => client.boards.applyAiCoverage(board.id))
+              .then(() =>
+                Alert.alert(
+                  "Coverage updated",
+                  "AI coverage has been checked for all tasks.",
+                ),
+              )
+              .catch(showError);
+          }}
+        />
         {(
           [
             {
