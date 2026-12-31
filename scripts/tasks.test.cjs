@@ -24,7 +24,9 @@ function load(file, dependencies = {}) {
   );
   return result;
 }
-const model = load("features/tasks/model");
+const design = load("constants/design");
+const model = load("features/tasks/model", { "@/constants/design": design });
+const work = load("features/tasks/my-work-model");
 const status = load("features/tasks/status");
 const dashboard = load("features/tasks/dashboard", { "./model": model });
 const inboxModel = load("features/tasks/inbox-model");
@@ -64,6 +66,67 @@ const board = (tasks) => ({
   groups: [{ id: 1, name: "Phase 1", position: 0 }],
   priority_labels: [{ key: "medium", name: "Medium" }],
   fields: [],
+});
+
+test("My Work merges personal and assigned tasks once and excludes archived tasks", () => {
+  const personal = task(1);
+  const data = {
+    board: board([personal, task(2, { is_archived: true })]),
+    assigned: [personal, task(3)],
+    boards: [],
+  };
+  assert.deepEqual(
+    work.myWorkTasks(data, "all").map((row) => row.id),
+    [1, 3],
+  );
+  assert.deepEqual(
+    work.myWorkTasks(data, "assigned").map((row) => row.id),
+    [1, 3],
+  );
+});
+
+test("My Work completion follows done-category statuses on the correct board", () => {
+  const data = {
+    board: { ...board([]), columns: [{ id: 2, category: "done" }] },
+    assigned: [],
+    boards: [{ id: 20, columns: [{ id: 5, category: "done" }] }],
+  };
+  assert.equal(work.workCompleted(task(1, { column_id: 2 }), data), true);
+  assert.equal(
+    work.workCompleted(task(2, { board_id: 20, column_id: 5 }), data),
+    true,
+  );
+  assert.equal(
+    work.workCompleted(task(3, { board_id: 20, column_id: 2 }), data),
+    false,
+  );
+});
+
+test("My Work due filters use local calendar days and exclude completed tasks", () => {
+  const now = new Date(2026, 11, 31, 15);
+  const dated = (year, month, day) =>
+    task(1, { due_at: new Date(year, month, day, 10).toISOString() });
+  assert.equal(
+    work.matchesWorkFilter(dated(2026, 11, 30), "overdue", false, now),
+    true,
+  );
+  assert.equal(
+    work.matchesWorkFilter(dated(2026, 11, 31), "overdue", false, now),
+    false,
+  );
+  assert.equal(
+    work.matchesWorkFilter(dated(2026, 11, 31), "today", false, now),
+    true,
+  );
+  assert.equal(
+    work.matchesWorkFilter(dated(2027, 0, 1), "upcoming", false, now),
+    true,
+  );
+  assert.equal(
+    work.matchesWorkFilter(dated(2026, 11, 30), "overdue", true, now),
+    false,
+  );
+  assert.equal(work.matchesWorkFilter(task(1), "today", false, now), false);
 });
 
 test("task stats count root tasks and exclude archived/completed work from overdue", () => {
