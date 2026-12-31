@@ -21,6 +21,7 @@ function QuickAddControl() {
     (client) => client.tasks.get(taskId!),
     false,
     taskId !== null,
+    false,
   );
   const [target, setTarget] = useState<{ boardId: number | null } | null>(null);
   return (
@@ -91,8 +92,13 @@ function QuickAdd({
   const action = useTaskAction();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const target = useTaskQuery(["quick-add", boardId], async (client) =>
-    boardId ? client.boards.get(boardId) : (await client.tasks.inbox()).board,
+  const target = useTaskQuery(
+    ["quick-add", boardId],
+    async (client) =>
+      boardId ? client.boards.get(boardId) : (await client.tasks.inbox()).board,
+    false,
+    true,
+    false,
   );
   return (
     <Sheet
