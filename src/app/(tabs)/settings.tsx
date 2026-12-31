@@ -173,6 +173,12 @@ export default function SettingsScreen() {
           />
         </Card>
         <SectionTitle>Project tools</SectionTitle>
+        <Row
+          icon="pulse-outline"
+          title="Activity"
+          subtitle="Agent work and results"
+          onPress={() => router.push("/(tabs)/tasks/activity" as Href)}
+        />
         <Card className="rounded-none border-0 border-b border-outline-200 bg-transparent p-0">
           <Row
             icon="layers-outline"

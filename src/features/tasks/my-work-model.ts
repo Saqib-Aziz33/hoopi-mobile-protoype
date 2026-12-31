@@ -33,6 +33,19 @@ export function workCompleted(task: TaskSummary, data: TaskInbox) {
   );
 }
 
+export function workInProgress(task: TaskSummary, data: TaskInbox) {
+  const board =
+    task.board_id === data.board.id
+      ? data.board
+      : data.boards.find((row) => row.id === task.board_id);
+  return (
+    !workCompleted(task, data) &&
+    board?.columns.some(
+      (column) => column.id === task.column_id && column.category === "active",
+    ) === true
+  );
+}
+
 /** Compare local calendar days; a deadline today is not overdue at midnight. */
 export function matchesWorkFilter(
   task: TaskSummary,

@@ -5,6 +5,7 @@ import { Box } from "@/components/ui/box";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "@/components/ui";
 import { TasksProvider } from "@/features/tasks/provider";
+import { QuickAddButton } from "@/features/tasks/quick-add-button";
 import { useAuth } from "@/context/auth";
 
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -65,6 +66,7 @@ export default function TabsLayout() {
             height: 64 + bottomPadding,
             paddingTop: 8,
             paddingBottom: bottomPadding,
+            overflow: "visible",
           },
           tabBarItemStyle: { paddingTop: 1 },
           tabBarIconStyle: { marginBottom: 3 },
@@ -82,10 +84,15 @@ export default function TabsLayout() {
           ),
         })}
       >
-        <Tabs.Screen name="tasks" options={{ title: "Projects" }} />
         <Tabs.Screen name="my-work" options={{ title: "My Work" }} />
-        <Tabs.Screen name="chat" options={{ title: "AI Chat" }} />
-        <Tabs.Screen name="work" options={{ title: "Activity" }} />
+        <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
+        <Tabs.Screen
+          name="add"
+          options={{ title: "Add", tabBarButton: () => <QuickAddButton /> }}
+          listeners={{ tabPress: (event) => event.preventDefault() }}
+        />
+        <Tabs.Screen name="chat" options={{ title: "Chat" }} />
+        <Tabs.Screen name="work" options={{ href: null }} />
         <Tabs.Screen name="settings" options={{ title: "More" }} />
         <Tabs.Screen name="knowledge" options={{ href: null }} />
         <Tabs.Screen name="files" options={{ href: null }} />

@@ -14,7 +14,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  if (user) return <Redirect href={"/(tabs)/tasks" as Href} />;
+  if (user) return <Redirect href={"/(tabs)/my-work" as Href} />;
   const continueWithGoogle = async () => {
     if (busy || googleBusy) return;
     setGoogleBusy(true);

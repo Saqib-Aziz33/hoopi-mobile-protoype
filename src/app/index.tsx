@@ -18,5 +18,5 @@ export default function Index() {
         <ActivityIndicator color={C.primary} />
       </View>
     );
-  return <Redirect href={(user ? "/(tabs)/tasks" : "/login") as Href} />;
+  return <Redirect href={(user ? "/(tabs)/my-work" : "/login") as Href} />;
 }

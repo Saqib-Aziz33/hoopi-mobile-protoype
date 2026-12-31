@@ -15,7 +15,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user) return <Redirect href={"/(tabs)/tasks" as Href} />;
+  if (user) return <Redirect href={"/(tabs)/my-work" as Href} />;
   const submit = async () => {
     if (busy) return;
     if (!name.trim() || !email.trim() || password.length < 8) {

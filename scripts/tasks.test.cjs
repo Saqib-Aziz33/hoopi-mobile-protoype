@@ -102,6 +102,30 @@ test("My Work completion follows done-category statuses on the correct board", (
   );
 });
 
+test("My Work in-progress counts follow each board's active category", () => {
+  const data = {
+    board: { ...board([]), columns: [{ id: 3, category: "active" }] },
+    assigned: [],
+    boards: [{ id: 20, columns: [{ id: 7, category: "active" }] }],
+  };
+  assert.equal(work.workInProgress(task(1, { column_id: 3 }), data), true);
+  assert.equal(
+    work.workInProgress(task(2, { board_id: 20, column_id: 7 }), data),
+    true,
+  );
+  assert.equal(
+    work.workInProgress(task(3, { board_id: 20, column_id: 3 }), data),
+    false,
+  );
+  assert.equal(
+    work.workInProgress(
+      task(4, { column_id: 3, completed_at: "2026-12-31T10:00:00Z" }),
+      data,
+    ),
+    false,
+  );
+});
+
 test("My Work due filters use local calendar days and exclude completed tasks", () => {
   const now = new Date(2026, 11, 31, 15);
   const dated = (year, month, day) =>

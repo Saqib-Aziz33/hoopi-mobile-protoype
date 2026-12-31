@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { C } from "@/components/ui";
@@ -17,6 +24,8 @@ import {
   Failure,
   Page,
   Section,
+  ChoiceSheet,
+  TaskIconButton,
   TaskInput,
   confirmAction,
   s,
@@ -31,6 +40,7 @@ import {
   matchesWorkFilter,
   myWorkTasks,
   workCompleted,
+  workInProgress,
   type WorkFilter,
 } from "./my-work-model";
 import { QuestionCard, TaskMarkdown } from "./task-detail";
@@ -43,9 +53,11 @@ export function TaskInboxScreen({ root = false }: { root?: boolean }) {
 function Inbox({ root }: { root: boolean }) {
   const params = useLocalSearchParams<{ view?: string }>();
   const [apps, setApps] = useState(!root && params.view === "apps");
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [onlyActive, setOnlyActive] = useState(false);
   const [dueFilter, setDueFilter] = useState<WorkFilter>("all");
   const router = useRouter();
-  const { workspace, loading } = useTaskWorkspace();
+  const { workspace, loading, spaces, switchWorkspace } = useTaskWorkspace();
   const queryClient = useQueryClient();
   const action = useTaskAction();
   const imports = useTaskQuery(
@@ -86,6 +98,7 @@ function Inbox({ root }: { root: boolean }) {
   const tasks = source.filter(
     (task) =>
       !task.is_archived &&
+      (!onlyActive || (!!data && workInProgress(task, data))) &&
       (showDone || (data && !workCompleted(task, data))) &&
       matchesWorkFilter(task, dueFilter, !!data && workCompleted(task, data)) &&
       `${task.title}\n${task.description}\n${task.labels.join(" ")}`
@@ -102,9 +115,23 @@ function Inbox({ root }: { root: boolean }) {
       subtitle={
         apps
           ? "Bring connected content into your projects."
-          : "Personal tasks and assignments across projects."
+          : (workspace?.name ?? "Your workspace")
       }
       back={!root}
+      actions={
+        <>
+          <TaskIconButton
+            icon="download-outline"
+            label="My Apps"
+            onPress={() => setApps((value) => !value)}
+          />
+          <TaskIconButton
+            icon="business-outline"
+            label="Switch workspace"
+            onPress={() => setWorkspaceOpen(true)}
+          />
+        </>
+      }
     >
       {loading || inbox.isPending ? (
         <Busy />
@@ -125,26 +152,22 @@ function Inbox({ root }: { root: boolean }) {
           }
           ListHeaderComponent={
             <View style={{ gap: 14, paddingBottom: 16 }}>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <Chip
-                  label="My Work"
-                  selected={!apps}
-                  onPress={() => setApps(false)}
-                />
-                <Chip
-                  label="My Apps"
-                  selected={apps}
-                  onPress={() => setApps(true)}
-                />
-              </View>
               {!apps ? (
                 <ProjectSummary
+                  compact
                   items={[
                     {
-                      label: "Open work",
+                      label: "All open",
                       value: allWork.filter(
                         (task) => !workCompleted(task, data),
                       ).length,
+                    },
+                    {
+                      label: "In progress",
+                      value: allWork.filter((task) =>
+                        workInProgress(task, data),
+                      ).length,
+                      color: C.primary,
                     },
                     {
                       label: "Overdue",
@@ -182,31 +205,35 @@ function Inbox({ root }: { root: boolean }) {
                   items to turn them into tasks in your personal inbox.
                 </Text>
               )}
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Action
-                    title="Pull tasks"
-                    onPress={() => router.push("/(tabs)/tasks/pull" as Href)}
-                  />
+              {apps ? (
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Action
+                      title="Pull tasks"
+                      onPress={() => router.push("/(tabs)/tasks/pull" as Href)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Action
+                      title="Add task"
+                      secondary
+                      onPress={() =>
+                        router.push({
+                          pathname: "/(tabs)/tasks/edit",
+                          params: { boardId: data.board.id },
+                        } as Href)
+                      }
+                    />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Action
-                    title="Add task"
-                    secondary
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(tabs)/tasks/edit",
-                        params: { boardId: data.board.id },
-                      } as Href)
-                    }
-                  />
-                </View>
-              </View>
+              ) : null}
               <AttentionList boardId={data.board.id} />
               {!apps ? (
                 <>
-                  <View
-                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
                   >
                     <Chip
                       label="All my work"
@@ -214,7 +241,7 @@ function Inbox({ root }: { root: boolean }) {
                       onPress={() => setTab("all")}
                     />
                     <Chip
-                      label={`Personal · ${myWorkTasks(data, "inbox").filter((task) => !workCompleted(task, data)).length}`}
+                      label={`My Tasks · ${myWorkTasks(data, "inbox").filter((task) => !workCompleted(task, data)).length}`}
                       selected={tab === "inbox"}
                       onPress={() => setTab("inbox")}
                     />
@@ -228,16 +255,23 @@ function Inbox({ root }: { root: boolean }) {
                       selected={showDone}
                       onPress={() => setShowDone((old) => !old)}
                     />
-                  </View>
+                  </ScrollView>
                   <TaskInput
                     label="Search my work"
                     value={search}
                     onChangeText={setSearch}
                     placeholder="Find a task…"
                   />
-                  <View
-                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
                   >
+                    <Chip
+                      label="In progress"
+                      selected={onlyActive}
+                      onPress={() => setOnlyActive((value) => !value)}
+                    />
                     {(
                       [
                         ["all", "Any due date"],
@@ -253,7 +287,7 @@ function Inbox({ root }: { root: boolean }) {
                         onPress={() => setDueFilter(key)}
                       />
                     ))}
-                  </View>
+                  </ScrollView>
                 </>
               ) : null}
             </View>
@@ -414,6 +448,21 @@ function Inbox({ root }: { root: boolean }) {
           }
         />
       )}
+      {workspaceOpen ? (
+        <ChoiceSheet
+          title="Your workspaces"
+          choices={spaces.map((space) => ({
+            value: String(space.id),
+            label: space.name,
+          }))}
+          initial={workspace ? [String(workspace.id)] : []}
+          onClose={() => setWorkspaceOpen(false)}
+          onDone={(values) => {
+            setWorkspaceOpen(false);
+            void switchWorkspace(Number(values[0])).catch(showError);
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

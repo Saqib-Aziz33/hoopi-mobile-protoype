@@ -6,7 +6,6 @@ import { C } from "@/constants/design";
 import { useTaskQuery, useTaskWorkspace } from "./provider";
 import { attentionItems } from "./model";
 import { NewBoardSheet } from "./new-board-sheet";
-import { ProjectSummary } from "./project-summary";
 import {
   Action,
   Busy,
@@ -43,13 +42,6 @@ function Projects() {
   );
   const all = boards.data ?? [];
   const active = all.filter((board) => !board.is_archived);
-  const totals = active.reduce(
-    (sum, board) => ({
-      tasks: sum.tasks + board.task_count,
-      open: sum.open + board.open_task_count,
-    }),
-    { tasks: 0, open: 0 },
-  );
   const query = search.trim().toLowerCase();
   const visible = all.filter(
     (board) =>
@@ -63,7 +55,7 @@ function Projects() {
   }
   return (
     <Page
-      title="Projects"
+      title="Tasks"
       subtitle={context.workspace?.name ?? "Your workspace"}
       back={false}
       actions={
@@ -101,78 +93,6 @@ function Projects() {
         }
         ListHeaderComponent={
           <View style={{ gap: 18, marginBottom: 4 }}>
-            <View
-              style={[
-                s.card,
-                {
-                  padding: 20,
-                  backgroundColor: C.lavender,
-                  borderColor: C.lavender,
-                  gap: 12,
-                },
-              ]}
-            >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-              >
-                <Ionicons name="sparkles" color={C.primary} size={18} />
-                <Text
-                  style={{ color: C.primary, fontWeight: "700", fontSize: 12 }}
-                >
-                  YOUR AI PROJECT PARTNER
-                </Text>
-              </View>
-              <Text style={[s.title, { fontSize: 28, lineHeight: 35 }]}>
-                Turn a plan into progress.
-              </Text>
-              <Text style={s.hint}>
-                Describe your goal. Hoopi organizes the phases and tasks, then
-                helps your team move them forward.
-              </Text>
-              <Action
-                title="Describe your plan"
-                onPress={() => router.push("/(tabs)/tasks/plan" as Href)}
-              />
-            </View>
-            {boards.isSuccess ? (
-              <ProjectSummary
-                items={[
-                  { label: "Active boards", value: active.length },
-                  { label: "Open tasks", value: totals.open, color: C.blue },
-                  {
-                    label: "Completed",
-                    value: Math.max(0, totals.tasks - totals.open),
-                    color: C.green,
-                  },
-                  {
-                    label: "Agents working",
-                    value: attention.isSuccess
-                      ? attention.data.running_now
-                      : "—",
-                    color: C.primary,
-                  },
-                ]}
-              />
-            ) : null}
-            <AttentionList />
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Action
-                  title="My Work"
-                  secondary
-                  onPress={() => router.push("/(tabs)/my-work" as Href)}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Action
-                  title="My Apps"
-                  secondary
-                  onPress={() =>
-                    router.push("/(tabs)/tasks/inbox?view=apps" as Href)
-                  }
-                />
-              </View>
-            </View>
             <View
               style={{
                 flexDirection: "row",
