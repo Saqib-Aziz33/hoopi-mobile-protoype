@@ -8,10 +8,10 @@ Voice mode is separate from the composer's microphone, which dictates a draft, a
 
 The implementation follows the latest reference `web/src/hooks/use-vapi-voice.ts` and `web/src/lib/api/voice.ts`, checked against frontend `origin/main` on 18 November 2026. Their voice implementation matched the local reference at that time.
 
-- `GET https://api.hoopi.ai/api/v1/settings/public`: the Voice button appears only when `features.voice === true`. Failed settings requests hide it. Returning to the screen refreshes this setting.
-- `POST https://api.hoopi.ai/api/v1/voice/session`: uses the existing bearer authentication and `X-Workspace-Id` header. The backend checks active workspace membership, feature availability and provisioning, then returns `{ token, assistantId, expiresAt }`.
+- `GET /api/v1/settings/public`: the Voice button appears only when `features.voice === true`. Failed settings requests hide it. Returning to the screen refreshes this setting.
+- `POST /api/v1/voice/session`: uses the existing bearer authentication and `X-Workspace-Id` header. The backend checks active workspace membership, feature availability and provisioning, then returns `{ token, assistantId, expiresAt }`.
 - The backend chooses the workspace assistant and signs a short-lived Vapi public token restricted to that assistant. The mobile client never needs a Vapi private/public API key in its environment or build config.
-- The native client explicitly sends the same `Origin: https://api.hoopi.ai` on session creation and the Vapi call request. This matches the backend's Origin-bound token restrictions; native fetch has no implicit browser Origin.
+- The native client explicitly sends the configured backend origin on session creation and the Vapi call request. This matches the backend's Origin-bound token restrictions; native fetch has no implicit browser Origin.
 - `POST https://api.vapi.ai/call/web` creates a call using that scoped token and assistant ID. The client joins the returned Daily room with native WebRTC, microphone on, camera off, and remote audio subscriptions. The workspace assistant sends its Custom LLM requests to Hoopi's existing voice backend.
 
 The platform administrator must enable voice and configure the server's Vapi integration. A disabled feature stays hidden; unavailable server configuration or denied provider access produces an error. Session creation happens only after a person taps Voice and grants microphone access. Tokens are kept only in memory, never persisted or logged. Live microphone audio goes to the configured voice service; the app does not save an audio recording.
