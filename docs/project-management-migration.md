@@ -1,6 +1,26 @@
 # Mobile project management migration
 
-Branch: `feature/ai-project-management`. Keep all changes local and uncommitted.
+Branch: `feature/ai-project-management`.
+
+## My Work navigation refinement
+
+The sign-in destination is now My Work. The bottom bar is My Work, Tasks,
+a raised Add action, Chat, and More. Activity is available from More.
+My Work uses a single horizontal analytics strip for all open, in-progress,
+overdue, due-today and completed tasks. Filters also scroll horizontally to
+keep task rows visible. The header includes workspace selection and My Apps.
+Tasks opens the board list, and selecting a board opens its existing views.
+
+The center Add action opens a task sheet without navigating away. On a board
+or one of its task detail screens it creates a task on that board. Elsewhere,
+it creates a personal task in My Work's My Tasks section. Switching workspaces
+remounts the action so a draft cannot retain another workspace's destination.
+Chat has a workspace board picker; the selected board reference accompanies
+each request and the request remains pinned to the selected workspace.
+
+Latest targeted task/chat checks: 38 passed. TypeScript and lint were rerun
+for this revision. Native device review of the elevated button, sheets,
+horizontal scrolling and keyboard behavior is still pending.
 
 ## Web review
 
