@@ -1,10 +1,11 @@
 import type { TaskAttention, TaskBoardDetail, TaskSummary } from "./types";
+import { C } from "@/constants/design";
 
 export const defaultPriorities = [
-  { key: "low", name: "Low", color: "#6b7280" },
-  { key: "medium", name: "Medium", color: "#3b82f6" },
-  { key: "high", name: "High", color: "#f59e0b" },
-  { key: "urgent", name: "Urgent", color: "#ef4444" },
+  { key: "low", name: "Low", color: C.priorityLow },
+  { key: "medium", name: "Medium", color: C.priorityMedium },
+  { key: "high", name: "High", color: C.priorityHigh },
+  { key: "urgent", name: "Urgent", color: C.priorityUrgent },
 ];
 /** Keep idle boards quiet; agent results continue updating while work is active. */
 export function hasActiveAgents(task: Pick<TaskSummary, "skills"> | undefined) {

@@ -10,8 +10,8 @@ export function EditorialBloom({
   muted?: boolean;
 }) {
   const colors = muted
-    ? ["#E8C9B6", "#E1B29C", "#F3DCD0"]
-    : [C.primary, C.coral, "#C59C6B", "#8B977C"];
+    ? [C.bloomMuted, C.bloomPetal, C.bloomHighlight]
+    : [C.primary, C.coral, C.bloomGold, C.bloomLeaf];
   return (
     <Svg
       width={size}
@@ -33,15 +33,15 @@ export function EditorialBloom({
       ))}
       <Path
         d="M60 75 C59 91 57 101 49 114"
-        stroke={muted ? "#E8C9B6" : C.primary}
+        stroke={muted ? C.bloomMuted : C.primary}
         strokeWidth="1.3"
         fill="none"
       />
       <Path
         d="M56 98 C69 81 85 82 89 84 C80 98 66 104 56 98"
-        fill={muted ? "#E8C9B6" : "#8B977C"}
+        fill={muted ? C.bloomMuted : C.bloomLeaf}
       />
-      <Circle cx="60" cy="78" r="4.3" fill={muted ? "#F3DCD0" : C.primary} />
+      <Circle cx="60" cy="78" r="4.3" fill={muted ? C.bloomHighlight : C.primary} />
     </Svg>
   );
 }

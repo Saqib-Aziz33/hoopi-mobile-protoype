@@ -527,11 +527,11 @@ export default function ChatScreen({
               <View
                 style={{
                   backgroundColor: C.paper,
-                  borderColor: "#D9CFC3",
+                  borderColor: C.floatingBorder,
                   borderWidth: 1,
                   borderRadius: 20,
                   padding: 8,
-                  boxShadow: "0px 4px 20px rgba(63,42,31,0.035)",
+                  boxShadow: `0px 4px 20px ${C.floatingShadow}`,
                 }}
               >
                 <Field

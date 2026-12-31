@@ -302,8 +302,8 @@ export function StatusBadge({
     neutral: { bg: C.canvas, color: C.moss },
     primary: { bg: C.lavender, color: C.primary },
     success: { bg: C.greenTint, color: C.green },
-    warning: { bg: "#FFF5E3", color: C.amber },
-    error: { bg: "#FCEEF0", color: C.red },
+    warning: { bg: C.warningSurface, color: C.amber },
+    error: { bg: C.errorSurface, color: C.red },
   };
   return (
     <Badge

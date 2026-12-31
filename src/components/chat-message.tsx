@@ -80,7 +80,7 @@ const markdownStyles = {
   },
   code_block: {
     color: C.ink,
-    backgroundColor: "#F2F3FA",
+    backgroundColor: C.codeSurface,
     borderColor: C.line,
     fontFamily: "monospace",
     fontSize: 13,
@@ -90,7 +90,7 @@ const markdownStyles = {
   },
   fence: {
     color: C.ink,
-    backgroundColor: "#F2F3FA",
+    backgroundColor: C.codeSurface,
     borderColor: C.line,
     fontFamily: "monospace",
     fontSize: 13,

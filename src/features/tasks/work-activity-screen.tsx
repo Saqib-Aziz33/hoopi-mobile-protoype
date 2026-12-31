@@ -174,7 +174,7 @@ export default function WorkScreen() {
                     backgroundColor: completed
                       ? C.greenTint
                       : item.status === "failed"
-                        ? "#F7E7E3"
+                        ? C.failedSurface
                         : C.lavender,
                   }}
                 >

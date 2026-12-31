@@ -12,11 +12,11 @@ export const Colors = {
     textSecondary: C.moss,
   },
   dark: {
-    text: "#F5F6FF",
-    background: "#111326",
-    backgroundElement: "#1C2038",
-    backgroundSelected: "#30235F",
-    textSecondary: "#A7ADC5",
+    text: C.darkInk,
+    background: C.darkCanvas,
+    backgroundElement: C.darkPaper,
+    backgroundSelected: C.darkSelection,
+    textSecondary: C.darkMuted,
   },
 } as const;
 

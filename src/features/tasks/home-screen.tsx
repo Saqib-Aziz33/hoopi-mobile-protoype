@@ -12,6 +12,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { C, editorialFont } from "@/components/ui";
+import { C_ALPHA } from "@/constants/design";
 import { ApiError } from "@/lib/api";
 import { useTaskAction, useTaskQuery, useTaskWorkspace } from "./provider";
 import { attentionItems } from "./model";
@@ -171,7 +172,7 @@ export function TasksHomeScreen() {
                         minWidth: 0,
                         paddingLeft: index ? 12 : 0,
                         borderLeftWidth: index ? 1 : 0,
-                        borderLeftColor: "rgba(255, 253, 250, 0.2)",
+                        borderLeftColor: C_ALPHA.white20,
                         justifyContent: "center",
                       }}
                     >
