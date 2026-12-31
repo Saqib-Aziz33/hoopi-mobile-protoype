@@ -24,6 +24,7 @@ import {
   taskKey,
 } from "./provider";
 import { AttentionList } from "./home-screen";
+import { ProjectSummary } from "./project-summary";
 import {
   Action,
   Busy,
@@ -56,6 +57,7 @@ export function TaskBoardScreen() {
     id !== null,
   );
   const [archived, setArchived] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const archive = useTaskQuery(
     ["archived", id],
     (client) => client.tasks.list({ board_id: id!, include_archived: true }),
@@ -325,6 +327,51 @@ export function TaskBoardScreen() {
     >
       <View style={{ paddingHorizontal: 22, paddingTop: 14, gap: 12 }}>
         <AttentionList boardId={id} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Chip
+            label={overviewOpen ? "Hide overview" : "Project overview"}
+            selected={overviewOpen}
+            onPress={() => setOverviewOpen((value) => !value)}
+          />
+          {!data.is_archived ? (
+            <Chip
+              label="Ask AI about this board"
+              onPress={() =>
+                router.push({
+                  pathname: "/(tabs)/tasks/plan",
+                  params: { boardId: id },
+                } as Href)
+              }
+            />
+          ) : null}
+        </View>
+        {overviewOpen ? (
+          <View style={{ gap: 12 }}>
+            {data.description ? (
+              <Text style={s.hint}>{data.description}</Text>
+            ) : null}
+            <ProjectSummary
+              items={[
+                { label: "All tasks", value: data.task_count },
+                {
+                  label: "Open tasks",
+                  value: data.open_task_count,
+                  color: C.blue,
+                },
+                {
+                  label: "Completed",
+                  value: Math.max(0, data.task_count - data.open_task_count),
+                  color: C.green,
+                },
+                {
+                  label: "Need your input",
+                  value: waiting.size,
+                  color: C.amber,
+                },
+              ]}
+            />
+          </View>
+        ) : null}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1 }}>
             <TaskInput

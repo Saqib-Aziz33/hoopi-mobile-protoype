@@ -4,15 +4,17 @@ import { ActivityIndicator, View } from "react-native";
 import { Box } from "@/components/ui/box";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C } from "@/components/ui";
+import { TasksProvider } from "@/features/tasks/provider";
 import { useAuth } from "@/context/auth";
 
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   chat: "chatbubble-ellipses-outline",
-  tasks: "checkbox-outline",
+  tasks: "grid-outline",
+  "my-work": "checkbox-outline",
   work: "checkmark-done-outline",
   knowledge: "book-outline",
   files: "folder-outline",
-  settings: "person-circle-outline",
+  settings: "ellipsis-horizontal",
 };
 
 function TabIcon({
@@ -48,43 +50,46 @@ export default function TabsLayout() {
     );
   if (!user) return <Redirect href={"/login" as Href} />;
   return (
-    <Tabs
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        // Keep its layout space stable; the native keyboard covers the tab bar.
-        // The composer moves with keyboard progress instead of a second tab animation.
-        tabBarHideOnKeyboard: false,
-        tabBarActiveTintColor: C.primary,
-        tabBarInactiveTintColor: C.moss,
-        tabBarStyle: {
-          backgroundColor: C.canvas,
-          borderTopColor: C.line,
-          height: 64 + bottomPadding,
-          paddingTop: 8,
-          paddingBottom: bottomPadding,
-        },
-        tabBarItemStyle: { paddingTop: 1 },
-        tabBarIconStyle: { marginBottom: 3 },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          lineHeight: 16,
-          fontWeight: "500",
-          marginTop: 2,
-        },
-        tabBarIcon: ({ focused }) => (
-          <TabIcon
-            name={icons[route.name] ?? "ellipse-outline"}
-            focused={focused}
-          />
-        ),
-      })}
-    >
-      <Tabs.Screen name="chat" options={{ title: "Chat" }} />
-      <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
-      <Tabs.Screen name="work" options={{ href: null }} />
-      <Tabs.Screen name="knowledge" options={{ title: "Knowledge" }} />
-      <Tabs.Screen name="files" options={{ title: "Files" }} />
-      <Tabs.Screen name="settings" options={{ title: "You" }} />
-    </Tabs>
+    <TasksProvider>
+      <Tabs
+        screenOptions={({ route }) => ({
+          headerShown: false,
+          // Keep its layout space stable; the native keyboard covers the tab bar.
+          // The composer moves with keyboard progress instead of a second tab animation.
+          tabBarHideOnKeyboard: false,
+          tabBarActiveTintColor: C.primary,
+          tabBarInactiveTintColor: C.moss,
+          tabBarStyle: {
+            backgroundColor: C.canvas,
+            borderTopColor: C.line,
+            height: 64 + bottomPadding,
+            paddingTop: 8,
+            paddingBottom: bottomPadding,
+          },
+          tabBarItemStyle: { paddingTop: 1 },
+          tabBarIconStyle: { marginBottom: 3 },
+          tabBarLabelStyle: {
+            fontSize: 10,
+            lineHeight: 16,
+            fontWeight: "500",
+            marginTop: 2,
+          },
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name={icons[route.name] ?? "ellipse-outline"}
+              focused={focused}
+            />
+          ),
+        })}
+      >
+        <Tabs.Screen name="tasks" options={{ title: "Projects" }} />
+        <Tabs.Screen name="my-work" options={{ title: "My Work" }} />
+        <Tabs.Screen name="chat" options={{ title: "AI Chat" }} />
+        <Tabs.Screen name="work" options={{ title: "Activity" }} />
+        <Tabs.Screen name="settings" options={{ title: "More" }} />
+        <Tabs.Screen name="knowledge" options={{ href: null }} />
+        <Tabs.Screen name="files" options={{ href: null }} />
+      </Tabs>
+    </TasksProvider>
   );
 }

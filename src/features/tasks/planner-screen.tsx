@@ -216,17 +216,25 @@ export function PlannerScreen() {
             <View style={{ flex: 1, justifyContent: "center", gap: 18 }}>
               <Text style={[s.title, { fontSize: 30 }]}>
                 {routeBoard
-                  ? "A little help moving things forward."
-                  : "An idea, with a way forward."}
+                  ? "Move this project forward."
+                  : "What are we building?"}
               </Text>
               <Text style={s.hint}>
                 {routeBoard
-                  ? "Ask Hoopi to add phases, create tasks, or update priorities on this board."
-                  : "Describe a project. Hoopi researches your workspace knowledge first, then builds a board with phases and tasks."}
+                  ? "Ask Hoopi to organize phases, break down tasks, or update priorities. Changes are saved to this board as the assistant works."
+                  : "Describe your goal, timeline, and expected outcome. Hoopi uses workspace knowledge to build a board with phases, tasks, and priorities."}
               </Text>
               {(routeBoard
-                ? ["Add a QA & testing phase", "Add review checklists"]
-                : ["Plan a product launch", "Organize our onboarding process"]
+                ? [
+                    "Break large tasks into smaller steps",
+                    "Add a QA & testing phase",
+                    "Review priorities for this project",
+                  ]
+                : [
+                    "Plan a product launch",
+                    "Organize our onboarding process",
+                    "Build a two-week delivery plan",
+                  ]
               ).map((prompt) => (
                 <Chip
                   key={prompt}
@@ -272,7 +280,7 @@ export function PlannerScreen() {
           ) : null}
           {routeBoard && board.isError ? (
             <Text style={{ color: C.red }}>
-              Could not load this board. Return to Tasks and try again.
+              Could not load this board. Return to Projects and try again.
             </Text>
           ) : null}
           {board.data?.is_archived ? (

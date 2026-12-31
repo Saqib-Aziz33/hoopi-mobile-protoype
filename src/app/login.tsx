@@ -14,7 +14,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  if (user) return <Redirect href={"/(tabs)/chat" as Href} />;
+  if (user) return <Redirect href={"/(tabs)/tasks" as Href} />;
   const continueWithGoogle = async () => {
     if (busy || googleBusy) return;
     setGoogleBusy(true);
@@ -53,7 +53,7 @@ export default function LoginScreen() {
   return (
     <AuthShell
       title={"Welcome\nback."}
-      subtitle="Your thoughts, your conversations, your work. Right where you left them."
+      subtitle="Your projects, your team, and your AI agents. Pick up where you left off."
     >
       <Button
         title="Continue with Google"

@@ -232,7 +232,7 @@ export function useTaskAction() {
       const result = await mutation.mutateAsync({ id, action });
       if (current.current !== id)
         throw new Error(
-          "Your workspace changed. Return to Tasks to see the result.",
+          "Your workspace changed. Return to Projects to see the result.",
         );
       return result as T;
     } finally {

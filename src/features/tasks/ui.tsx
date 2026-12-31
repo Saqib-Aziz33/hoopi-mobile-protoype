@@ -83,7 +83,7 @@ export function Page({
       ) : (
         <Empty
           title="No workspace available"
-          message="Join a workspace to use Tasks."
+          message="Join a workspace to manage projects."
         />
       )
     ) : (
