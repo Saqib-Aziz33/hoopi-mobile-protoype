@@ -2,6 +2,8 @@ import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { BrandMark } from "@/components/brand-mark";
+import { ProjectSummary } from "./project-summary";
 import { C } from "@/constants/design";
 import { useTaskQuery, useTaskWorkspace } from "./provider";
 import { attentionItems } from "./model";
@@ -31,6 +33,7 @@ function Projects() {
   const [archived, setArchived] = useState(false);
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const boards = useTaskQuery(["boards", true], (client) =>
     client.boards.list(true),
@@ -42,6 +45,14 @@ function Projects() {
   );
   const all = boards.data ?? [];
   const active = all.filter((board) => !board.is_archived);
+  const overviewBoards = all.filter((board) => board.is_archived === archived);
+  const totals = overviewBoards.reduce(
+    (sum, board) => ({
+      tasks: sum.tasks + board.task_count,
+      open: sum.open + board.open_task_count,
+    }),
+    { tasks: 0, open: 0 },
+  );
   const query = search.trim().toLowerCase();
   const visible = all.filter(
     (board) =>
@@ -55,7 +66,7 @@ function Projects() {
   }
   return (
     <Page
-      title="Tasks"
+      title="Boards"
       subtitle={context.workspace?.name ?? "Your workspace"}
       back={false}
       actions={
@@ -78,7 +89,7 @@ function Projects() {
         keyExtractor={(board) => String(board.id)}
         contentContainerStyle={{
           padding: 20,
-          gap: 14,
+          gap: 0,
           paddingBottom: 30,
           flexGrow: 1,
         }}
@@ -92,7 +103,70 @@ function Projects() {
           />
         }
         ListHeaderComponent={
-          <View style={{ gap: 18, marginBottom: 4 }}>
+          <View style={{ gap: 14, marginBottom: 12 }}>
+            {boards.isSuccess ? (
+              <View style={{ gap: 8 }}>
+                <Text style={s.section}>
+                  {archived
+                    ? "Archived boards overview"
+                    : "Active boards overview"}
+                </Text>
+                <ProjectSummary
+                  compact
+                  items={[
+                    { label: "Total boards", value: overviewBoards.length },
+                    { label: "All tasks", value: totals.tasks },
+                    { label: "Open tasks", value: totals.open, color: C.blue },
+                    {
+                      label: "Completed",
+                      value: Math.max(0, totals.tasks - totals.open),
+                      color: C.green,
+                    },
+                  ]}
+                />
+              </View>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: assistantOpen }}
+              onPress={() => setAssistantOpen((value) => !value)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                minHeight: 44,
+              }}
+            >
+              <Ionicons name="sparkles-outline" size={17} color={C.primary} />
+              <Text
+                style={{
+                  flex: 1,
+                  color: C.primary,
+                  fontWeight: "600",
+                  fontSize: 13,
+                }}
+              >
+                Project assistant
+              </Text>
+              <Ionicons
+                name={assistantOpen ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={C.moss}
+              />
+            </Pressable>
+            {assistantOpen ? (
+              <View style={{ gap: 10 }}>
+                <Text style={s.hint}>
+                  Describe a project to build its phases and tasks, or open a
+                  board to work with its AI assistant.
+                </Text>
+                <Action
+                  title="Plan with Hoopi"
+                  secondary
+                  onPress={() => router.push("/(tabs)/tasks/plan" as Href)}
+                />
+              </View>
+            ) : null}
             <View
               style={{
                 flexDirection: "row",
@@ -164,10 +238,6 @@ function Projects() {
           const waiting = requests.filter(
             (row) => row.boardId === board.id,
           ).length;
-          const completed = Math.max(
-            0,
-            board.task_count - board.open_task_count,
-          );
           return (
             <Pressable
               accessibilityRole="button"
@@ -181,63 +251,93 @@ function Projects() {
               onPress={() =>
                 router.push(("/(tabs)/tasks/board/" + board.id) as Href)
               }
-              style={({ pressed }) => [
-                s.card,
-                {
-                  padding: 18,
-                  gap: 12,
-                  backgroundColor: pressed ? C.lavender : C.paper,
-                },
-              ]}
+              style={({ pressed }) => ({
+                gap: 8,
+                minHeight: 80,
+                paddingVertical: 14,
+                paddingHorizontal: 4,
+                borderBottomWidth: 1,
+                borderBottomColor: C.line,
+                backgroundColor: pressed ? C.lavender : "transparent",
+              })}
             >
               <View
-                style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
               >
                 <View
-                  style={{
-                    padding: 10,
-                    borderRadius: 12,
-                    backgroundColor: C.lavender,
-                  }}
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
                 >
-                  <Ionicons
-                    name={archived ? "archive-outline" : "albums-outline"}
-                    color={C.primary}
-                    size={22}
-                  />
+                  <BrandMark size={42} />
                 </View>
                 <Text
+                  numberOfLines={2}
                   style={{
                     flex: 1,
                     color: C.ink,
-                    fontWeight: "700",
-                    fontSize: 17,
+                    fontWeight: "600",
+                    fontSize: 16,
                   }}
                 >
                   {board.name}
                 </Text>
-                <Ionicons name="chevron-forward" color={C.muted} size={18} />
               </View>
-              {board.description ? (
-                <Text numberOfLines={2} style={s.hint}>
-                  {board.description}
-                </Text>
-              ) : null}
               <View
                 style={{
                   flexDirection: "row",
                   flexWrap: "wrap",
-                  gap: 8,
-                  borderTopWidth: 1,
-                  borderTopColor: C.line,
-                  paddingTop: 12,
+                  gap: 6,
+                  marginTop: 3,
                 }}
               >
-                <Chip label={board.open_task_count + " open"} color={C.blue} />
-                <Chip label={completed + " completed"} color={C.green} />
-                {waiting ? (
-                  <Chip label={waiting + " need review"} color={C.amber} />
-                ) : null}
+                {[
+                  {
+                    label: board.task_count + " tasks",
+                    background: C.searchSurface,
+                    color: C.moss,
+                  },
+                  {
+                    label: board.open_task_count + " open",
+                    background: C.blueTint,
+                    color: C.blue,
+                  },
+                  {
+                    label:
+                      Math.max(0, board.task_count - board.open_task_count) +
+                      " done",
+                    background: C.greenTint,
+                    color: C.green,
+                  },
+                  ...(waiting
+                    ? [
+                        {
+                          label: waiting + " need review",
+                          background: C.warningSurface,
+                          color: C.amber,
+                        },
+                      ]
+                    : []),
+                ].map((badge) => (
+                  <View
+                    key={badge.label}
+                    style={{
+                      borderRadius: 6,
+                      paddingHorizontal: 7,
+                      paddingVertical: 4,
+                      backgroundColor: badge.background,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: badge.color,
+                        fontSize: 11,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {badge.label}
+                    </Text>
+                  </View>
+                ))}
               </View>
             </Pressable>
           );

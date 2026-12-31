@@ -4,7 +4,7 @@ Hoopi Mobile is Hoopi's native AI-powered project management app. Plan projects 
 
 ## What the app does
 
-- **Tasks:** Browse active or archived boards, then open a board to see its tasks. Create boards using AI planning, templates, or a blank structure.
+- **Boards:** See compact totals for boards, all tasks, open tasks, and completed tasks. Browse a simple list of board names with the Hoopi icon, then open a board to see its tasks. Create boards using AI planning, templates, or a blank structure; expand the Project assistant for quick access to AI planning.
 - **My Work:** The default destination after sign-in, with compact horizontal analytics for open, in-progress, overdue, due-today, and completed work. Personal tasks and assignments across project boards, with search, completion controls, and overdue, today, and upcoming filters. **My Apps** retrieves connected content and turns selected items into personal inbox tasks.
 - **Boards:** Manage tasks, subtasks, people, agents, due dates, priorities, labels, and custom fields. Switch between List, Board, Calendar, Timeline, and Dashboard views; open the project overview or ask the board assistant for help.
 - **Chat:** Reference a workspace board from the board picker and send prompts to Hoopi in chat or work mode, stream assistant replies, render Markdown, and reopen recent conversations. Read assistant replies aloud, dictate a draft, or start a live voice conversation when enabled by the platform administrator.
@@ -113,7 +113,7 @@ Expo generates native projects when needed. Keep generated `android/` and `ios/`
 
 ## Tasks module
 
-My Work is the first bottom tab and the sign-in destination. Tasks, the raised Add action, Chat, and More complete the main navigation. Boards belong to the selected workspace and use the same `/api/v1/task-boards`, `/tasks`, question, approval, and agent APIs as the web app. Tasks and My Work share a workspace-scoped query cache; switching workspaces from Projects or More uses the same workspace selection. New workspaces show an explicit creation choice instead of automatically creating a sample board.
+My Work is the first bottom tab and the sign-in destination. Boards, the raised Add action, Chat, and More complete the main navigation. Boards belong to the selected workspace and use the same `/api/v1/task-boards`, `/tasks`, question, approval, and agent APIs as the web app. Tasks and My Work share a workspace-scoped query cache; switching workspaces from Projects or More uses the same workspace selection. New workspaces show an explicit creation choice instead of automatically creating a sample board.
 
 See [the migration notes](docs/project-management-migration.md) for the desktop workflow analysis, agreed core scope, and advanced desktop features that remain follow-up work. The web `/m/` routes are excluded from this migration.
 

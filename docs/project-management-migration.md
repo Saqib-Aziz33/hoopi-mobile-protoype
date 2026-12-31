@@ -2,6 +2,28 @@
 
 Branch: `feature/ai-project-management`.
 
+## Boards list refinement and current web review
+
+The second tab and its screen are named Boards. The list uses the bundled
+Hoopi mark and board name, with one small line of task counts and review
+requests. Board descriptions and the large card layout have been removed.
+The header has a horizontal summary strip: Total boards, All tasks, Open tasks,
+and Completed. Totals follow the active/archive selection and remain independent
+of the search text, so searching does not change the workspace totals.
+The Project assistant expands on demand instead of occupying the list area.
+
+Reviewed the latest locally available desktop changes, including
+`f9d91826` (workspace/detail polish), `bf8a361c` and `3a2a1a7c`
+(dashboard customization), `b04df9be` (custom-column filters), and
+`b1302f94` (My Work high-priority and AI-assigned counts). The board totals
+follow `all-boards-summary-cards.tsx`: completed is total minus open, clamped
+at zero. The compact assistant follows the desktop's collapsible entry.
+Review indicators continue to link to the existing mobile task-review flow.
+
+Desktop custom-column filters, configurable analytics widgets, expanded My Work
+filters, and the richer task drawer remain parity follow-ups. No new web changes
+were fetched; this review uses the checked-out local web source and excludes `/m/`.
+
 ## My Work navigation refinement
 
 The sign-in destination is now My Work. The bottom bar is My Work, Tasks,

@@ -85,7 +85,7 @@ export default function TabsLayout() {
         })}
       >
         <Tabs.Screen name="my-work" options={{ title: "My Work" }} />
-        <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
+        <Tabs.Screen name="tasks" options={{ title: "Boards" }} />
         <Tabs.Screen
           name="add"
           options={{ title: "Add", tabBarButton: () => <QuickAddButton /> }}
