@@ -37,6 +37,11 @@ import {
 } from "@/lib/api";
 import { C, Field, IconButton, Screen } from "@/components/ui";
 import { ChatModeSwitch } from "@/components/chat-mode-switch";
+import {
+  ChatBoardReference,
+  type BoardReference,
+} from "@/components/chat-board-reference";
+import { useTaskWorkspace } from "@/features/tasks/provider";
 import { ChatMessage } from "@/components/chat-message";
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
@@ -46,6 +51,10 @@ export default function ChatScreen({
   savedConversationId?: string;
 }) {
   const router = useRouter();
+  const sharedWorkspace = useTaskWorkspace();
+  const [boardReference, setBoardReference] = useState<BoardReference | null>(
+    null,
+  );
   const { readingMessageId, readAloud, stopReading } = useReadAloud();
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -54,6 +63,9 @@ export default function ChatScreen({
   const [chatSession] = useState(() => new ChatSession(randomUUID));
   const [spaces, setSpaces] = useState<Workspace[]>([]);
   const [activeSpace, setActiveSpace] = useState<Workspace | null>(null);
+  React.useEffect(() => {
+    setBoardReference(null);
+  }, [activeSpace?.id]);
   const listRef = useRef<FlatList<Message>>(null);
   const spaceVersion = useRef(0);
   const chatWorkspace = useRef<number | null>(null);
@@ -69,7 +81,12 @@ export default function ChatScreen({
     null,
   );
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const inputDisabled = busy || conversationLoading || !!conversationError;
+  const workspaceReady =
+    !sharedWorkspace.loading &&
+    !!activeSpace &&
+    activeSpace.id === sharedWorkspace.workspace?.id;
+  const inputDisabled =
+    busy || conversationLoading || !!conversationError || !workspaceReady;
   const voice = useVoiceInput(text, setText, stopReading, inputDisabled);
   const { cancel: cancelVoice, clearError: clearVoiceError } = voice;
   const beforeVoiceCall = useCallback(async () => {
@@ -239,6 +256,7 @@ export default function ChatScreen({
       sending.current ||
       conversationLoading ||
       conversationError ||
+      !workspaceReady ||
       voice.active ||
       liveVoice.active
     )
@@ -264,7 +282,12 @@ export default function ChatScreen({
     setMessages((current) => [...current, userMessage, assistant]);
     try {
       await streamChat(
-        chatSession.request(prompt, mode),
+        chatSession.request(
+          boardReference && boardReference.workspaceId === activeSpace?.id
+            ? `[Referenced board: ${boardReference.name} (board_id: ${boardReference.id}). Use this board as context for this request.]\n\n${prompt}`
+            : prompt,
+          mode,
+        ),
         (event) => {
           if (version !== requestVersion.current) return;
           if (event.type === "token" && typeof event.content === "string")
@@ -289,6 +312,7 @@ export default function ChatScreen({
             );
         },
         controller.signal,
+        activeSpace?.id,
       );
     } catch (e) {
       if (version !== requestVersion.current || controller.signal.aborted)
@@ -352,7 +376,7 @@ export default function ChatScreen({
                   const next = spaces[(i + 1) % spaces.length];
                   try {
                     stopVoiceCall();
-                    await setWorkspace(next.id);
+                    await sharedWorkspace.switchWorkspace(next.id);
                     newChat();
                     chatWorkspace.current = next.id;
                     setActiveSpace(next);
@@ -397,6 +421,11 @@ export default function ChatScreen({
               onPress={newChat}
             />
           </View>
+          <ChatBoardReference
+            value={boardReference}
+            onChange={setBoardReference}
+            disabled={inputDisabled || liveVoice.active}
+          />
           <ChatModeSwitch
             value={mode}
             onChange={(value) => {
