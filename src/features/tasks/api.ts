@@ -1,5 +1,16 @@
 import { api } from "@/lib/api";
+import {
+  buildInboxSources,
+  type InboxConnection,
+  type InboxServer,
+} from "./inbox-model";
 import type {
+  TaskInbox,
+  TaskInboxImportRun,
+  TaskInboxImportPayload,
+  TaskInboxContentRun,
+  TaskInboxContentPayload,
+  TaskPullTrace,
   TaskAttention,
   TaskBoardCreatePayload,
   TaskBoardDetail,
@@ -61,6 +72,12 @@ export function taskClient(workspaceId: number, signal?: AbortSignal) {
       workspaceId,
     );
   const taskBoardsApi = {
+    async applyAiCoverage(boardId: number): Promise<TaskBoardDetail> {
+      return apiRequest({
+        method: "POST",
+        url: `/task-boards/${boardId}/ai-coverage`,
+      });
+    },
     async list(includeArchived = false): Promise<TaskBoardSummary[]> {
       return apiRequest<TaskBoardSummary[]>({
         method: "GET",
@@ -324,6 +341,52 @@ export function taskClient(workspaceId: number, signal?: AbortSignal) {
   };
 
   const tasksApi = {
+    inbox: () => apiRequest<TaskInbox>({ method: "GET", url: "/tasks/inbox" }),
+    inboxImports: () =>
+      apiRequest<TaskInboxImportRun[]>({
+        method: "GET",
+        url: "/tasks/inbox/imports",
+      }),
+    startInboxImport: (data: TaskInboxImportPayload) =>
+      apiRequest<TaskInboxImportRun>({
+        method: "POST",
+        url: "/tasks/inbox/import",
+        data,
+      }),
+    startInboxContent: (data: TaskInboxContentPayload) =>
+      apiRequest<TaskInboxContentRun>({
+        method: "POST",
+        url: "/tasks/inbox/content",
+        data,
+      }),
+    inboxContent: (runId: number) =>
+      apiRequest<TaskInboxContentRun>({
+        method: "GET",
+        url: `/tasks/inbox/content/${runId}`,
+      }),
+    pullTrace: (runId: number) =>
+      apiRequest<TaskPullTrace>({
+        method: "GET",
+        url: `/agent-runs/${runId}/trace`,
+      }),
+    async inboxSources() {
+      const results = await Promise.allSettled([
+        apiRequest<InboxConnection[]>({
+          method: "GET",
+          url: "/integration-hub/connections",
+        }),
+        apiRequest<InboxServer[]>({ method: "GET", url: "/mcp-servers" }),
+      ]);
+      if (results.every((result) => result.status === "rejected"))
+        throw (results[0] as PromiseRejectedResult).reason;
+      return {
+        sources: buildInboxSources(
+          results[0].status === "fulfilled" ? results[0].value : [],
+          results[1].status === "fulfilled" ? results[1].value : [],
+        ),
+        partial: results.some((result) => result.status === "rejected"),
+      };
+    },
     async attention(): Promise<TaskAttention> {
       return apiRequest<TaskAttention>({
         method: "GET",

@@ -26,6 +26,7 @@ export function StructureForm({
   onSave,
   busy,
   editing = false,
+  reservedStatus = false,
 }: {
   kind: StructureKind;
   initial?: Partial<StructureDraft>;
@@ -33,6 +34,7 @@ export function StructureForm({
   onSave: (draft: StructureDraft) => void;
   busy: boolean;
   editing?: boolean;
+  reservedStatus?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [color, setColor] = useState<string>(initial?.color ?? C.primary);
@@ -55,13 +57,21 @@ export function StructureForm({
     >
       <TaskInput
         label="Name"
+        editable={!reservedStatus}
         value={name}
         onChangeText={setName}
         maxLength={kind === "field" ? 60 : 200}
       />
+      {reservedStatus ? (
+        <Text style={s.hint}>
+          Reserved for agent work. The status name and category are managed by
+          Hoopi.
+        </Text>
+      ) : null}
       {kind === "column" ? (
         <PickField
           label="Category"
+          disabled={reservedStatus}
           choices={[
             { value: "backlog", label: "Backlog / to do" },
             { value: "active", label: "Active / in progress" },

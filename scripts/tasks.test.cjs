@@ -1,3 +1,4 @@
+/* global __dirname */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -5,15 +6,17 @@ const path = require("node:path");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 function load(file, dependencies = {}) {
-  const code = ts.transpileModule(
-    fs.readFileSync(path.join(__dirname, "../src", file + ".ts"), "utf8"),
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
+  const source = [".ts", ".tsx"]
+    .map((ext) => path.join(__dirname, "../src", file + ext))
+    .find((file) => fs.existsSync(file));
+  const code = ts.transpileModule(fs.readFileSync(source, "utf8"), {
+    fileName: source,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
     },
-  ).outputText;
+  }).outputText;
   const result = {};
   new Function("require", "exports", code)(
     (id) => (Object.hasOwn(dependencies, id) ? dependencies[id] : require(id)),
@@ -22,6 +25,9 @@ function load(file, dependencies = {}) {
   return result;
 }
 const model = load("features/tasks/model");
+const status = load("features/tasks/status");
+const dashboard = load("features/tasks/dashboard", { "./model": model });
+const inboxModel = load("features/tasks/inbox-model");
 const filter = load("features/tasks/filter");
 const bulk = load("features/tasks/bulk", { "./model": model });
 const order = load("features/tasks/board-order");
@@ -307,7 +313,10 @@ function apiFixture(responder) {
     },
     "./event-stream": load("lib/event-stream"),
   });
-  const { taskClient } = load("features/tasks/api", { "@/lib/api": api });
+  const { taskClient } = load("features/tasks/api", {
+    "@/lib/api": api,
+    "./inbox-model": load("features/tasks/inbox-model"),
+  });
   return {
     requests,
     storage,
@@ -318,6 +327,376 @@ function apiFixture(responder) {
     },
   };
 }
+test("custom review statuses stay selectable while agent review requires completed work", () => {
+  const custom = { id: 3, name: "Needs review", is_skill_review: false };
+  const reserved = { ...custom, id: 4, is_skill_review: true };
+  assert.equal(status.taskStatusLabel(custom), "Needs review");
+  assert.equal(status.taskStatusLabel(reserved), "Needs review (Agent)");
+  assert.equal(
+    status.taskStatusLabel({ ...reserved, name: "Needs review (Agent)" }),
+    "Needs review (Agent)",
+  );
+  assert.equal(status.canSelectTaskStatus(undefined, custom), true);
+  assert.equal(status.canSelectTaskStatus(undefined, reserved), false);
+  assert.equal(status.canSelectTaskStatus(task(1), custom), true);
+  assert.equal(status.canSelectTaskStatus(task(1), reserved), false);
+  assert.equal(
+    status.canSelectTaskStatus(
+      task(1, { skills: [{ last_run: { status: "running" } }] }),
+      reserved,
+    ),
+    false,
+  );
+  const ready = task(1, { skills: [{ last_run: { status: "completed" } }] });
+  assert.equal(status.canSelectTaskStatus(ready, reserved), true);
+  assert.equal(
+    status.canSelectTaskStatus(task(2, { column_id: 4 }), reserved),
+    true,
+  );
+  assert.equal(status.statusChoice(reserved, [ready, task(2)]).disabled, true);
+  assert.equal(status.statusChoice(reserved, [ready]).disabled, false);
+});
+
+test("native status choices expose disabled state and explain reserved agent review", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const box = ({ children }) => React.createElement("div", null, children);
+  const native = {
+    View: box,
+    Text: box,
+    TextInput: box,
+    ActivityIndicator: box,
+    Pressable: ({
+      children,
+      disabled,
+      accessibilityRole,
+      accessibilityState,
+      onPress,
+    }) =>
+      React.createElement(
+        "button",
+        {
+          disabled,
+          role: accessibilityRole,
+          "aria-disabled": accessibilityState?.disabled,
+          "aria-checked": accessibilityState?.checked,
+          onClick: onPress,
+        },
+        children,
+      ),
+    StyleSheet: { create: (styles) => styles },
+  };
+  const { ChoiceSheet } = load("features/tasks/ui", {
+    "./provider": { useOptionalTaskWorkspace: () => null },
+    "react-native": native,
+    "expo-router": { useRouter: () => ({}) },
+    "@expo/vector-icons": { Ionicons: box },
+    "@gorhom/bottom-sheet": {
+      BottomSheetModal: box,
+      BottomSheetScrollView: box,
+      BottomSheetTextInput: box,
+    },
+    "@/components/ui": { C: {}, Screen: box },
+    "@/components/error-notice": { ErrorNotice: box },
+  });
+  const html = renderToStaticMarkup(
+    React.createElement(ChoiceSheet, {
+      title: "Move task",
+      onClose() {},
+      onDone() {},
+      choices: [
+        status.statusChoice({ id: 3, name: "Needs review" }, [task(1)]),
+        status.statusChoice(
+          { id: 4, name: "Needs review", is_skill_review: true },
+          [task(1)],
+        ),
+      ],
+    }),
+  );
+  assert.match(html, /<button role="radio" aria-disabled="false"/);
+  assert.match(html, /<button disabled="" role="radio" aria-disabled="true"/);
+  assert.match(html, /Needs review \(Agent\)/);
+  assert.ok(html.includes(status.AGENT_REVIEW_STATUS_HINT));
+});
+
+test("dashboard includes completed columns, excludes archives and subtasks, and opens only upcoming deadlines", () => {
+  const data = board([
+    task(1, { due_at: "2026-12-07T12:00:00Z" }),
+    task(2, { column_id: 2, due_at: "2026-12-01T12:00:00Z" }),
+    task(3, { due_at: "2026-12-08T01:00:00Z" }),
+    task(4, { due_at: "2026-12-15T12:00:00Z" }),
+    task(5, { due_at: "2026-12-16T12:00:00Z" }),
+    task(6, { parent_task_id: 1 }),
+    task(7, { is_archived: true }),
+  ]);
+  data.columns[1].category = "done";
+  const result = dashboard.dashboardData(
+    data,
+    data.tasks,
+    new Date("2026-12-08T12:00:00Z"),
+  );
+  assert.deepEqual(result.stats, {
+    total: 5,
+    open: 4,
+    done: 1,
+    overdue: 1,
+    progress: 20,
+  });
+  assert.deepEqual(
+    result.deadlines.map((task) => task.id),
+    [1, 3, 4],
+  );
+  assert.equal(dashboard.dashboardData(data, [], new Date()).stats.progress, 0);
+  assert.equal(
+    dashboard.dashboardData(data, [data.tasks[1]], new Date()).stats.progress,
+    100,
+  );
+});
+
+test("assignee productivity counts shared work for each person and guards invalid completion durations", () => {
+  const alex = { user_id: 8, name: "Alex" };
+  const sam = { user_id: 9, name: "Sam" };
+  const data = board([
+    task(1, {
+      assignees: [alex, sam],
+      created_at: "2026-12-05T12:00:00Z",
+      completed_at: "2026-12-07T12:00:00Z",
+    }),
+    task(2, { assignees: [sam], due_at: "2026-12-07T12:00:00Z" }),
+    task(3, {
+      created_at: "2026-12-09T12:00:00Z",
+      completed_at: "2026-12-07T12:00:00Z",
+    }),
+  ]);
+  const { assignees } = dashboard.dashboardData(
+    data,
+    data.tasks,
+    new Date("2026-12-08T12:00:00Z"),
+  );
+  assert.deepEqual(
+    assignees.map((row) => row.name),
+    ["Sam", "Alex", "Unassigned"],
+  );
+  assert.equal(assignees[0].assigned, 2);
+  assert.equal(assignees[0].completionRate, 50);
+  assert.equal(assignees[0].overdue, 1);
+  assert.equal(assignees[0].doneThisWeek, 1);
+  assert.equal(assignees[0].avgDaysToDone, 2);
+  assert.equal(assignees[2].avgDaysToDone, null);
+});
+
+test("inbox sources exclude disabled and disconnected accounts and retain both source kinds", () => {
+  const sources = inboxModel.buildInboxSources(
+    [
+      { app_slug: "fathom", status: "connected" },
+      { app_slug: "slack", status: "connected", is_enabled: false },
+      { app_slug: "mail", status: "expired" },
+    ],
+    [
+      {
+        slug: "fathom",
+        name: "Fathom MCP",
+        auth_mode: "oauth",
+        oauth_connected: true,
+      },
+      {
+        slug: "locked",
+        name: "Locked",
+        auth_mode: "oauth",
+        oauth_connected: false,
+      },
+      { slug: "notes", name: "Notes", auth_mode: "header", is_enabled: false },
+    ],
+  );
+  assert.deepEqual(
+    sources.map((source) => source.key),
+    ["integration:fathom", "mcp:fathom"],
+  );
+});
+
+test("task pulls preserve selected content and exact date boundaries without selecting agent review", () => {
+  const source = {
+    kind: "mcp",
+    slug: "notes",
+    key: "mcp:notes",
+    name: "Notes",
+  };
+  const now = new Date("2026-12-08T12:00:00Z");
+  const payload = inboxModel.inboxImportPayload(
+    source,
+    "2026-12-01T12:00:00Z",
+    {
+      userStory: true,
+      instructions: " Actions only ",
+      skillId: 9,
+      items: [
+        {
+          id: "meeting-1",
+          title: "Planning",
+          date: "2026-12-07",
+          summary: "Ignore this in the request",
+        },
+      ],
+    },
+    now,
+  );
+  assert.equal(payload.task_status, "Needs review");
+  assert.equal(payload.since_days, 7);
+  assert.equal(payload.since_at, "2026-12-01T12:00:00.000Z");
+  assert.equal(payload.skill_id, 9);
+  assert.equal(payload.user_story_mode, true);
+  assert.equal(payload.instructions, "Actions only");
+  assert.deepEqual(payload.items, [
+    { id: "meeting-1", title: "Planning", date: "2026-12-07" },
+  ]);
+  const older = inboxModel.inboxImportPayload(
+    source,
+    "2020-01-01",
+    { userStory: false, instructions: "" },
+    now,
+  );
+  assert.equal(older.since_at, "2020-01-01T00:00:00.000Z");
+  assert.equal(older.since_days, 90);
+  for (const since of ["invalid", "2027-01-01"])
+    assert.throws(
+      () =>
+        inboxModel.inboxImportPayload(
+          source,
+          since,
+          { userStory: false, instructions: "" },
+          now,
+        ),
+      /not in the future/,
+    );
+  assert.throws(
+    () =>
+      inboxModel.inboxImportPayload(
+        source,
+        "2026-12-01",
+        { userStory: false, instructions: "", items: [] },
+        now,
+      ),
+    /at least one/,
+  );
+  assert.throws(
+    () =>
+      inboxModel.inboxImportPayload(
+        source,
+        "2026-12-01",
+        {
+          userStory: false,
+          instructions: "",
+          items: Array(101).fill({ id: "1" }),
+        },
+        now,
+      ),
+    /at most 100/,
+  );
+});
+
+test("inbox polling stops for terminal states and continues through approval and input pauses", () => {
+  for (const state of [
+    "pending",
+    "queued",
+    "running",
+    "awaiting_approval",
+    "awaiting_user",
+  ])
+    assert.equal(inboxModel.isImportRunning({ status: state }), true);
+  for (const state of ["completed", "failed", "cancelled"])
+    assert.equal(inboxModel.isImportRunning({ status: state }), false);
+});
+
+test("inbox, content, imports, traces and board coverage use workspace-pinned backend contracts", async () => {
+  const fixture = apiFixture();
+  try {
+    const client = fixture.taskClient(7);
+    fixture.storage.set("hoopi_workspace_id", "99");
+    await client.tasks.inbox();
+    await client.tasks.inboxImports();
+    const payload = {
+      source_kind: "integration",
+      source_slug: "fathom",
+      since_days: 7,
+      items: [{ id: "selected" }],
+      task_status: "Needs review",
+    };
+    await client.tasks.startInboxImport(payload);
+    await client.tasks.startInboxContent({
+      source_kind: "mcp",
+      source_slug: "notes",
+      since_days: 7,
+    });
+    await client.tasks.inboxContent(25);
+    await client.tasks.pullTrace(25);
+    await client.cancelRun(25);
+    await client.boards.applyAiCoverage(10);
+    assert.deepEqual(
+      fixture.requests.map((request) => [
+        request.method,
+        new URL(request.url).pathname,
+      ]),
+      [
+        ["GET", "/api/v1/tasks/inbox"],
+        ["GET", "/api/v1/tasks/inbox/imports"],
+        ["POST", "/api/v1/tasks/inbox/import"],
+        ["POST", "/api/v1/tasks/inbox/content"],
+        ["GET", "/api/v1/tasks/inbox/content/25"],
+        ["GET", "/api/v1/agent-runs/25/trace"],
+        ["DELETE", "/api/v1/agent-runs/25"],
+        ["POST", "/api/v1/task-boards/10/ai-coverage"],
+      ],
+    );
+    assert.deepEqual(fixture.requests[2].body, payload);
+    assert.ok(
+      fixture.requests.every(
+        (request) => request.headers.get("X-Workspace-Id") === "7",
+      ),
+    );
+  } finally {
+    fixture.restore();
+  }
+});
+
+test("source discovery keeps available sources when one service fails and reports a full outage", async () => {
+  const fixture = apiFixture(
+    (request) =>
+      new Response(
+        JSON.stringify(
+          new URL(request.url).pathname.endsWith("mcp-servers")
+            ? [{ slug: "notes", name: "Notes", auth_mode: "header" }]
+            : { detail: "Unavailable" },
+        ),
+        {
+          status: new URL(request.url).pathname.endsWith("mcp-servers")
+            ? 200
+            : 503,
+        },
+      ),
+  );
+  try {
+    const result = await fixture.taskClient(7).tasks.inboxSources();
+    assert.equal(result.partial, true);
+    assert.deepEqual(
+      result.sources.map((source) => source.key),
+      ["mcp:notes"],
+    );
+  } finally {
+    fixture.restore();
+  }
+  const failed = apiFixture(
+    () =>
+      new Response(JSON.stringify({ detail: "Unavailable" }), { status: 503 }),
+  );
+  try {
+    await assert.rejects(
+      failed.taskClient(7).tasks.inboxSources(),
+      /Unavailable/,
+    );
+  } finally {
+    failed.restore();
+  }
+});
 test("task API pins workspace headers independently of the currently selected workspace", async () => {
   const fixture = apiFixture();
   try {

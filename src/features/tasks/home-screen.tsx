@@ -217,6 +217,7 @@ export function TasksHomeScreen() {
                     />
                   </View>
                 </View>
+                <Action title="My Inbox" onPress={() => router.push("/(tabs)/tasks/inbox" as Href)} />
                 {/* Temporarily hide the home alert; keep it ready to re-enable.
                 <AttentionList boardId={undefined} />
                 */}
