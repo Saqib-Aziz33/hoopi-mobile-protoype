@@ -15,7 +15,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user) return <Redirect href={"/(tabs)/chat" as Href} />;
+  if (user) return <Redirect href={"/(tabs)/my-work" as Href} />;
   const submit = async () => {
     if (busy) return;
     if (!name.trim() || !email.trim() || password.length < 8) {
@@ -42,7 +42,7 @@ export default function RegisterScreen() {
   return (
     <AuthShell
       title={"A good place\nto begin."}
-      subtitle="Make a little space for your ideas, your questions, and what comes next."
+      subtitle="Plan projects, organize your team, and move work forward with AI."
     >
       <Field
         label="Full name"

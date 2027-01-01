@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { C } from "@/components/ui";
 import {
@@ -17,25 +24,40 @@ import {
   Failure,
   Page,
   Section,
+  ChoiceSheet,
+  TaskIconButton,
   TaskInput,
   confirmAction,
   s,
   showError,
 } from "./ui";
-import { dateLabel, topLevel } from "./model";
+import { dateLabel } from "./model";
 import { isImportRunning } from "./inbox-model";
 import { taskStatusLabel } from "./status";
 import { AttentionList } from "./home-screen";
+import { ProjectSummary } from "./project-summary";
+import {
+  matchesWorkFilter,
+  myWorkTasks,
+  workCompleted,
+  workInProgress,
+  type WorkFilter,
+} from "./my-work-model";
 import { QuestionCard, TaskMarkdown } from "./task-detail";
 
-export function TaskInboxScreen() {
+export function TaskInboxScreen({ root = false }: { root?: boolean }) {
   const { workspace } = useTaskWorkspace();
-  return <Inbox key={workspace?.id ?? "loading"} />;
+  return <Inbox key={workspace?.id ?? "loading"} root={root} />;
 }
 
-function Inbox() {
+function Inbox({ root }: { root: boolean }) {
+  const params = useLocalSearchParams<{ view?: string }>();
+  const [apps, setApps] = useState(!root && params.view === "apps");
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [onlyActive, setOnlyActive] = useState(false);
+  const [dueFilter, setDueFilter] = useState<WorkFilter>("all");
   const router = useRouter();
-  const { workspace, loading } = useTaskWorkspace();
+  const { workspace, loading, spaces, switchWorkspace } = useTaskWorkspace();
   const queryClient = useQueryClient();
   const action = useTaskAction();
   const imports = useTaskQuery(
@@ -66,19 +88,19 @@ function Inbox() {
       });
     previous.current = signature;
   }, [imports.data, queryClient, workspace?.id]);
-  const [tab, setTab] = useState<"inbox" | "assigned">("inbox");
+  const [tab, setTab] = useState<"all" | "inbox" | "assigned">("all");
   const [search, setSearch] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const data = inbox.data;
-  const source =
-    tab === "inbox"
-      ? topLevel(data?.board.tasks ?? [])
-      : (data?.assigned ?? []);
+  const source = myWorkTasks(data, tab);
+  const allWork = myWorkTasks(data, "all");
   const tasks = source.filter(
     (task) =>
       !task.is_archived &&
-      (showDone || !task.completed_at) &&
+      (!onlyActive || (!!data && workInProgress(task, data))) &&
+      (showDone || (data && !workCompleted(task, data))) &&
+      matchesWorkFilter(task, dueFilter, !!data && workCompleted(task, data)) &&
       `${task.title}\n${task.description}\n${task.labels.join(" ")}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -88,14 +110,36 @@ function Inbox() {
     void imports.refetch();
   };
   return (
-    <Page title="My Inbox" subtitle="Your tasks and work assigned to you.">
+    <Page
+      title={apps ? "My Apps" : "My Work"}
+      subtitle={
+        apps
+          ? "Bring connected content into your projects."
+          : (workspace?.name ?? "Your workspace")
+      }
+      back={!root}
+      actions={
+        <>
+          <TaskIconButton
+            icon="download-outline"
+            label="My Apps"
+            onPress={() => setApps((value) => !value)}
+          />
+          <TaskIconButton
+            icon="business-outline"
+            label="Switch workspace"
+            onPress={() => setWorkspaceOpen(true)}
+          />
+        </>
+      }
+    >
       {loading || inbox.isPending ? (
         <Busy />
       ) : inbox.isError || !data ? (
         <Failure error={inbox.error} retry={refresh} />
       ) : (
         <FlatList
-          data={tasks}
+          data={apps ? [] : tasks}
           keyExtractor={(task) => String(task.id)}
           contentContainerStyle={s.body}
           keyboardShouldPersistTaps="handled"
@@ -108,61 +152,161 @@ function Inbox() {
           }
           ListHeaderComponent={
             <View style={{ gap: 14, paddingBottom: 16 }}>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Action
-                    title="Pull tasks"
-                    onPress={() => router.push("/(tabs)/tasks/pull" as Href)}
-                  />
+              {!apps ? (
+                <ProjectSummary
+                  compact
+                  items={[
+                    {
+                      label: "All open",
+                      value: allWork.filter(
+                        (task) => !workCompleted(task, data),
+                      ).length,
+                    },
+                    {
+                      label: "In progress",
+                      value: allWork.filter((task) =>
+                        workInProgress(task, data),
+                      ).length,
+                      color: C.primary,
+                    },
+                    {
+                      label: "Overdue",
+                      value: allWork.filter((task) =>
+                        matchesWorkFilter(
+                          task,
+                          "overdue",
+                          workCompleted(task, data),
+                        ),
+                      ).length,
+                      color: C.red,
+                    },
+                    {
+                      label: "Due today",
+                      value: allWork.filter((task) =>
+                        matchesWorkFilter(
+                          task,
+                          "today",
+                          workCompleted(task, data),
+                        ),
+                      ).length,
+                      color: C.blue,
+                    },
+                    {
+                      label: "Completed",
+                      value: allWork.filter((task) => workCompleted(task, data))
+                        .length,
+                      color: C.green,
+                    },
+                  ]}
+                />
+              ) : (
+                <Text style={s.hint}>
+                  Retrieve meetings and notes from connected sources. Select
+                  items to turn them into tasks in your personal inbox.
+                </Text>
+              )}
+              {apps ? (
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Action
+                      title="Pull tasks"
+                      onPress={() => router.push("/(tabs)/tasks/pull" as Href)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Action
+                      title="Add task"
+                      secondary
+                      onPress={() =>
+                        router.push({
+                          pathname: "/(tabs)/tasks/edit",
+                          params: { boardId: data.board.id },
+                        } as Href)
+                      }
+                    />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Action
-                    title="Add task"
-                    secondary
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(tabs)/tasks/edit",
-                        params: { boardId: data.board.id },
-                      } as Href)
-                    }
-                  />
-                </View>
-              </View>
+              ) : null}
               <AttentionList boardId={data.board.id} />
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Chip
-                  label={`Inbox · ${topLevel(data.board.tasks).filter((task) => !task.is_archived && !task.completed_at).length}`}
-                  selected={tab === "inbox"}
-                  onPress={() => setTab("inbox")}
-                />
-                <Chip
-                  label={`Assigned to me · ${data.assigned.filter((task) => !task.is_archived && !task.completed_at).length}`}
-                  selected={tab === "assigned"}
-                  onPress={() => setTab("assigned")}
-                />
-                <Chip
-                  label="Show completed"
-                  selected={showDone}
-                  onPress={() => setShowDone((old) => !old)}
-                />
-              </View>
-              <TaskInput
-                label="Search inbox"
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Find a task…"
-              />
+              {!apps ? (
+                <>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    <Chip
+                      label="All my work"
+                      selected={tab === "all"}
+                      onPress={() => setTab("all")}
+                    />
+                    <Chip
+                      label={`My Tasks · ${myWorkTasks(data, "inbox").filter((task) => !workCompleted(task, data)).length}`}
+                      selected={tab === "inbox"}
+                      onPress={() => setTab("inbox")}
+                    />
+                    <Chip
+                      label={`Assigned to me · ${myWorkTasks(data, "assigned").filter((task) => !workCompleted(task, data)).length}`}
+                      selected={tab === "assigned"}
+                      onPress={() => setTab("assigned")}
+                    />
+                    <Chip
+                      label="Show completed"
+                      selected={showDone}
+                      onPress={() => setShowDone((old) => !old)}
+                    />
+                  </ScrollView>
+                  <TaskInput
+                    label="Search my work"
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Find a task…"
+                  />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    <Chip
+                      label="In progress"
+                      selected={onlyActive}
+                      onPress={() => setOnlyActive((value) => !value)}
+                    />
+                    {(
+                      [
+                        ["all", "Any due date"],
+                        ["overdue", "Overdue"],
+                        ["today", "Due today"],
+                        ["upcoming", "Next 7 days"],
+                      ] as [WorkFilter, string][]
+                    ).map(([key, label]) => (
+                      <Chip
+                        key={key}
+                        label={label}
+                        selected={dueFilter === key}
+                        onPress={() => setDueFilter(key)}
+                      />
+                    ))}
+                  </ScrollView>
+                </>
+              ) : null}
             </View>
           }
           ListEmptyComponent={
-            <Empty
-              title="You're all caught up"
-              message="Pull tasks from a connected source or add a task."
-            />
+            !apps ? (
+              <Empty
+                title="You're all caught up"
+                message={
+                  search || dueFilter !== "all"
+                    ? "Try another search or due-date filter."
+                    : "Pull tasks from a connected source or add a task."
+                }
+              />
+            ) : undefined
           }
           renderItem={({ item: task }) => {
             const board =
-              tab === "inbox"
+              task.board_id === data.board.id
                 ? data.board
                 : data.boards.find((board) => board.id === task.board_id);
             const column = board?.columns.find(
@@ -183,7 +327,7 @@ function Inbox() {
                 <Text style={s.hint}>
                   {board?.name ?? "Board"}
                   {column ? ` · ${taskStatusLabel(column)}` : ""}
-                  {task.completed_at ? " · Completed" : ""}
+                  {workCompleted(task, data) ? " · Completed" : ""}
                 </Text>
                 {task.due_at ? (
                   <Text style={s.hint}>{dateLabel(task.due_at)}</Text>
@@ -192,116 +336,133 @@ function Inbox() {
             );
           }}
           ListFooterComponent={
-            <Section title="Recent pulls">
-              {imports.isError ? (
-                <Failure
-                  error={imports.error}
-                  retry={() => {
-                    void imports.refetch();
-                  }}
-                />
-              ) : imports.isPending ? (
-                <Text style={s.hint}>Loading recent pulls…</Text>
-              ) : !imports.data?.length ? (
-                <Text style={s.hint}>No pulls yet.</Text>
-              ) : (
-                imports.data.map((run) => (
-                  <View key={run.id} style={s.card}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: expanded.has(run.id) }}
-                      accessibilityLabel={`Pull from ${run.source_slug ?? "source"}, ${run.status.replaceAll("_", " ")}`}
-                      onPress={() =>
-                        setExpanded((old) => {
-                          const next = new Set(old);
-                          if (next.has(run.id)) next.delete(run.id);
-                          else next.add(run.id);
-                          return next;
-                        })
-                      }
-                      style={{
-                        minHeight: 44,
-                        justifyContent: "center",
-                        gap: 6,
-                      }}
-                    >
-                      <Text style={{ color: C.ink, fontWeight: "600" }}>
-                        {run.source_slug ?? "Source"} ·{" "}
-                        {run.status.replaceAll("_", " ")}
-                      </Text>
-                      <Text style={s.hint}>
-                        {dateLabel(run.created_at)} ·{" "}
-                        {expanded.has(run.id)
-                          ? "Hide details ↑"
-                          : "Show details ↓"}
-                      </Text>
-                    </Pressable>
-                    {expanded.has(run.id) ? (
-                      <>
-                        <PullActivity
-                          runId={run.id}
-                          active={isImportRunning(run)}
-                        />
-                        <Text style={s.hint}>
-                          {run.result_summary ||
-                            (isImportRunning(run)
-                              ? "Pulling tasks. This activity updates automatically."
-                              : "No summary available.")}
+            apps ? (
+              <Section title="Recent pulls">
+                {imports.isError ? (
+                  <Failure
+                    error={imports.error}
+                    retry={() => {
+                      void imports.refetch();
+                    }}
+                  />
+                ) : imports.isPending ? (
+                  <Text style={s.hint}>Loading recent pulls…</Text>
+                ) : !imports.data?.length ? (
+                  <Text style={s.hint}>No pulls yet.</Text>
+                ) : (
+                  imports.data.map((run) => (
+                    <View key={run.id} style={s.card}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: expanded.has(run.id) }}
+                        accessibilityLabel={`Pull from ${run.source_slug ?? "source"}, ${run.status.replaceAll("_", " ")}`}
+                        onPress={() =>
+                          setExpanded((old) => {
+                            const next = new Set(old);
+                            if (next.has(run.id)) next.delete(run.id);
+                            else next.add(run.id);
+                            return next;
+                          })
+                        }
+                        style={{
+                          minHeight: 44,
+                          justifyContent: "center",
+                          gap: 6,
+                        }}
+                      >
+                        <Text style={{ color: C.ink, fontWeight: "600" }}>
+                          {run.source_slug ?? "Source"} ·{" "}
+                          {run.status.replaceAll("_", " ")}
                         </Text>
-                        {run.error ? (
-                          <Text style={{ color: C.red }}>{run.error}</Text>
-                        ) : null}
-                        {questions.data
-                          ?.filter((question) => question.run_id === run.id)
-                          .map((question) => (
-                            <QuestionCard
-                              key={question.id}
-                              question={question}
-                            />
-                          ))}
-                        {questions.isError ? (
-                          <Failure
-                            error={questions.error}
-                            retry={() => {
-                              void questions.refetch();
-                            }}
+                        <Text style={s.hint}>
+                          {dateLabel(run.created_at)} ·{" "}
+                          {expanded.has(run.id)
+                            ? "Hide details ↑"
+                            : "Show details ↓"}
+                        </Text>
+                      </Pressable>
+                      {expanded.has(run.id) ? (
+                        <>
+                          <PullActivity
+                            runId={run.id}
+                            active={isImportRunning(run)}
                           />
-                        ) : null}
+                          <Text style={s.hint}>
+                            {run.result_summary ||
+                              (isImportRunning(run)
+                                ? "Pulling tasks. This activity updates automatically."
+                                : "No summary available.")}
+                          </Text>
+                          {run.error ? (
+                            <Text style={{ color: C.red }}>{run.error}</Text>
+                          ) : null}
+                          {questions.data
+                            ?.filter((question) => question.run_id === run.id)
+                            .map((question) => (
+                              <QuestionCard
+                                key={question.id}
+                                question={question}
+                              />
+                            ))}
+                          {questions.isError ? (
+                            <Failure
+                              error={questions.error}
+                              retry={() => {
+                                void questions.refetch();
+                              }}
+                            />
+                          ) : null}
+                          <Action
+                            title="Work activity"
+                            secondary
+                            onPress={() =>
+                              router.push("/(tabs)/tasks/activity" as Href)
+                            }
+                          />
+                        </>
+                      ) : null}
+                      {isImportRunning(run) ? (
                         <Action
-                          title="Work activity"
+                          title="Stop pull"
                           secondary
+                          danger
+                          busy={action.busy}
                           onPress={() =>
-                            router.push("/(tabs)/tasks/activity" as Href)
+                            confirmAction(
+                              "Stop this pull?",
+                              "Tasks already created will stay in your inbox.",
+                              () => {
+                                void action
+                                  .run((client) => client.cancelRun(run.id))
+                                  .catch(showError);
+                              },
+                            )
                           }
                         />
-                      </>
-                    ) : null}
-                    {isImportRunning(run) ? (
-                      <Action
-                        title="Stop pull"
-                        secondary
-                        danger
-                        busy={action.busy}
-                        onPress={() =>
-                          confirmAction(
-                            "Stop this pull?",
-                            "Tasks already created will stay in your inbox.",
-                            () => {
-                              void action
-                                .run((client) => client.cancelRun(run.id))
-                                .catch(showError);
-                            },
-                          )
-                        }
-                      />
-                    ) : null}
-                  </View>
-                ))
-              )}
-            </Section>
+                      ) : null}
+                    </View>
+                  ))
+                )}
+              </Section>
+            ) : undefined
           }
         />
       )}
+      {workspaceOpen ? (
+        <ChoiceSheet
+          title="Your workspaces"
+          choices={spaces.map((space) => ({
+            value: String(space.id),
+            label: space.name,
+          }))}
+          initial={workspace ? [String(workspace.id)] : []}
+          onClose={() => setWorkspaceOpen(false)}
+          onDone={(values) => {
+            setWorkspaceOpen(false);
+            void switchWorkspace(Number(values[0])).catch(showError);
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

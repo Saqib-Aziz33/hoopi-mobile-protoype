@@ -11,7 +11,8 @@ function load(name, dependencies = {}) {
 }
 const mode = load('voice-mode');
 const { VoiceMode, VoicePermissionError } = mode;
-const { createVapiCall, VAPI_ORIGIN } = load('vapi-call');
+const api = load('api', { 'expo-secure-store': {}, './event-stream': { EventStreamDecoder: class {} } });
+const { createVapiCall, VAPI_ORIGIN } = load('vapi-call', { './api': api });
 const session = { token: 'test-session-token', assistantId: 'workspace-assistant', expiresAt: new Date(Date.now() + 60000).toISOString() };
 const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));

@@ -168,7 +168,8 @@ test('successful Google sign-in stores tokens and loads profile', async () => {
     './google-signin': google.mod,
   });
   const fetchMock = installFetch((request) => {
-    if (request.url === 'https://api.hoopi.ai/api/v1/auth/google/mobile') {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === '/api/v1/auth/google/mobile') {
       assert.equal(request.method, 'POST');
       assert.deepEqual(request.body, { id_token: 'google-id-token' });
       assert.equal(request.headers.get('Authorization'), null);
@@ -179,7 +180,7 @@ test('successful Google sign-in stores tokens and loads profile', async () => {
         expires_in: 900,
       });
     }
-    if (request.url === 'https://api.hoopi.ai/api/v1/auth/profile') {
+    if (pathname === '/api/v1/auth/profile') {
       assert.equal(request.headers.get('Authorization'), 'Bearer access-1');
       return jsonResponse(profile);
     }

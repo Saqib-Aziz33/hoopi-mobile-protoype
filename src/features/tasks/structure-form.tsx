@@ -156,7 +156,7 @@ export function StructureForm({
       ) : null}
       {!validColor && kind !== "field" ? (
         <Text style={{ color: C.red }}>
-          Use a six-digit hex color, for example #713F52.
+          Use a six-digit hex color, for example #RRGGBB.
         </Text>
       ) : null}
       <Action
@@ -203,9 +203,9 @@ export function ColorField({
           C.coral,
           C.amber,
           C.moss,
-          "#3b82f6",
-          "#8b5cf6",
-          "#ef4444",
+          C.priorityMedium,
+          C.taskViolet,
+          C.priorityUrgent,
         ].map((color) => (
           <Pressable
             key={color}

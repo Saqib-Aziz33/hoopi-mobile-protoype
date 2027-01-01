@@ -31,7 +31,7 @@ const statusLabel: Record<string, string> = {
 };
 const fetchItems = async () => (await outputsApi.list()).runs;
 
-export default function WorkScreen() {
+export default function WorkScreen({ root = false }: { root?: boolean }) {
   const [filter, setFilter] = useState<"all" | "active" | "done">("all");
   const router = useRouter();
   const {
@@ -57,7 +57,8 @@ export default function WorkScreen() {
   const startTask = () => router.push("/(tabs)/chat?mode=work" as Href);
   return (
     <Page
-      title="Work activity"
+      title="Activity"
+      back={!root}
       subtitle="Your agent work, from start to finish."
       actions={
         <IconButton
@@ -174,7 +175,7 @@ export default function WorkScreen() {
                     backgroundColor: completed
                       ? C.greenTint
                       : item.status === "failed"
-                        ? "#F7E7E3"
+                        ? C.failedSurface
                         : C.lavender,
                   }}
                 >

@@ -1,1 +1,5 @@
-export { default } from "@/features/tasks/work-activity-screen";
+import WorkScreen from "@/features/tasks/work-activity-screen";
+
+export default function ActivityTab() {
+  return <WorkScreen root />;
+}

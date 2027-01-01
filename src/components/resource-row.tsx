@@ -30,7 +30,7 @@ export function ResourceRow({
         ? C.lavender
         : extension === "XLSX"
           ? C.sage
-          : "#EDE5D7";
+          : C.fileSurface;
   const content = (
     <>
       <Box

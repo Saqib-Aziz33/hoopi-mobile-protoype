@@ -1,19 +1,14 @@
 import { ErrorNotice } from "@/components/error-notice";
-import React, { useCallback, useState } from "react";
+import React from "react";
 import { Alert, ScrollView, type AlertButton } from "react-native";
 import { Box } from "@/components/ui/box";
 import { Text } from "@/components/ui/text";
 import { Pressable } from "@/components/ui/pressable";
 import { Button as GluestackButton, ButtonText } from "@/components/ui/button";
-import { Redirect, useFocusEffect, useRouter, type Href } from "expo-router";
+import { Redirect, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/auth";
-import {
-  getWorkspaceId,
-  setWorkspace,
-  workspacesApi,
-  type Workspace,
-} from "@/lib/api";
+import { useTaskWorkspace } from "@/features/tasks/provider";
 import {
   C,
   Card,
@@ -74,38 +69,13 @@ function Row({
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
   const router = useRouter();
-  const [spaces, setSpaces] = useState<Workspace[]>([]);
-  const [active, setActive] = useState<Workspace | null>(null);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const workspaceRequest = React.useRef(0);
-  const loadWorkspace = useCallback(async () => {
-    const request = ++workspaceRequest.current;
-    setWorkspaceError(null);
-    try {
-      const values = await workspacesApi.list();
-      const savedId = await getWorkspaceId();
-      if (request !== workspaceRequest.current) return;
-      const selected =
-        values.find((w) => w.id === savedId) ?? values[0] ?? null;
-      if (selected && savedId !== selected.id) await setWorkspace(selected.id);
-      if (request !== workspaceRequest.current) return;
-      setSpaces(values);
-      setActive(selected);
-    } catch (error) {
-      if (request === workspaceRequest.current)
-        setWorkspaceError(
-          error instanceof Error ? error.message : "Please try again.",
-        );
-    }
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      void loadWorkspace();
-      return () => {
-        workspaceRequest.current++;
-      };
-    }, [loadWorkspace]),
-  );
+  const {
+    spaces,
+    workspace: active,
+    error: workspaceError,
+    refresh: loadWorkspace,
+    switchWorkspace,
+  } = useTaskWorkspace();
   if (!user) return <Redirect href={"/login" as Href} />;
   const switchSpace = () => {
     if (spaces.length < 2) return;
@@ -113,8 +83,7 @@ export default function SettingsScreen() {
       text: `${w.name}${w.id === active?.id ? "  ✓" : ""}`,
       onPress: async () => {
         try {
-          await setWorkspace(w.id);
-          setActive(w);
+          await switchWorkspace(w.id);
         } catch {
           Alert.alert("Could not switch workspace", "Please try again.");
         }
@@ -141,7 +110,7 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
       >
-        <Heading title="Your corner" subtitle="Make yourself at home." />
+        <Heading title="More" subtitle="Workspace tools and your account." />
         <Card className="gap-4 rounded-none border-0 border-b border-outline-200 bg-transparent px-0 pb-6 pt-1">
           <Box className="flex-row items-center gap-4">
             <Box className="h-[68px] w-[68px] items-center justify-center rounded-full border border-primary-200 bg-primary-100">
@@ -201,6 +170,27 @@ export default function SettingsScreen() {
                 <Ionicons name="chevron-down" size={17} color={C.moss} />
               ) : undefined
             }
+          />
+        </Card>
+        <SectionTitle>Project tools</SectionTitle>
+        <Row
+          icon="pulse-outline"
+          title="Activity"
+          subtitle="Agent work and results"
+          onPress={() => router.push("/(tabs)/tasks/activity" as Href)}
+        />
+        <Card className="rounded-none border-0 border-b border-outline-200 bg-transparent p-0">
+          <Row
+            icon="layers-outline"
+            title="Board templates"
+            subtitle="Start with a reusable project structure"
+            onPress={() => router.push("/(tabs)/tasks/templates" as Href)}
+          />
+          <Row
+            icon="download-outline"
+            title="My Apps"
+            subtitle="Turn connected content into tasks"
+            onPress={() => router.push("/(tabs)/tasks/inbox?view=apps" as Href)}
           />
         </Card>
         <SectionTitle>In your workspace</SectionTitle>

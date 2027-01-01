@@ -1,6 +1,7 @@
 import type { VoiceSession } from './voice-mode';
+import { API_BASE_URL } from './api';
 
-export const VAPI_ORIGIN = 'https://api.hoopi.ai';
+export const VAPI_ORIGIN = API_BASE_URL;
 
 /** The same /call/web handshake used by Vapi's web and React Native SDKs. */
 export async function createVapiCall(session: VoiceSession, signal: AbortSignal, request: typeof fetch = fetch): Promise<string> {

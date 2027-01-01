@@ -176,6 +176,7 @@ export function useTaskQuery<T>(
   query: (client: TaskClient) => Promise<T>,
   poll: boolean | ((data: T | undefined) => boolean) = false,
   enabled = true,
+  requireFocus = true,
 ) {
   const { workspace, foreground, loading } = useTaskWorkspace();
   const focused = useIsFocused();
@@ -183,14 +184,19 @@ export function useTaskQuery<T>(
   return useQuery({
     queryKey: taskKey(id, ...key),
     queryFn: ({ signal }) => query(taskClient(id!, signal)),
-    enabled: id !== null && !loading && foreground && focused && enabled,
+    enabled:
+      id !== null &&
+      !loading &&
+      foreground &&
+      (focused || !requireFocus) &&
+      enabled,
     refetchOnMount: "always",
     refetchInterval: (result) => {
       const error = result.state.error;
       if (error instanceof ApiError && [401, 403, 404].includes(error.status))
         return false;
       return foreground &&
-        focused &&
+        (focused || !requireFocus) &&
         (typeof poll === "function" ? poll(result.state.data) : poll)
         ? 3000
         : false;
@@ -232,7 +238,7 @@ export function useTaskAction() {
       const result = await mutation.mutateAsync({ id, action });
       if (current.current !== id)
         throw new Error(
-          "Your workspace changed. Return to Tasks to see the result.",
+          "Your workspace changed. Return to Projects to see the result.",
         );
       return result as T;
     } finally {

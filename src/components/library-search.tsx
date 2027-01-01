@@ -13,7 +13,10 @@ export function LibrarySearch({
   placeholder?: string;
 }) {
   return (
-    <Box className="mt-5 min-h-[48px] flex-row items-center rounded-full bg-[#F0EBE3] pl-4">
+    <Box
+      className="mt-5 min-h-[48px] flex-row items-center rounded-full pl-4"
+      style={{ backgroundColor: C.searchSurface }}
+    >
       <Ionicons name="search-outline" size={17} color={C.moss} />
       <Box className="flex-1">
         <Field
